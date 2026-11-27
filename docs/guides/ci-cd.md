@@ -152,4 +152,6 @@ pnpm exec wrangler rollback PREVIOUS_VERSION_ID --config wrangler.staging.local.
 
 2026-11-19（台北時間）：手機及備忘日期 `e09ccab` 的 [CI](https://github.com/helloapple080/HsuFamily/actions/runs/44351620775) 通過。依第 4 節備份還原後，只套用 D1 `0004_household_dates.sql`，遷移後待套數為 0，紀錄／照片／備忘皆 0 筆。隔離 Worker `db82dcf4…` → `c156f8c6…`，承接 100% 流量。未登入三路徑都回 `302`；原管理員實測手機尺寸下開關備忘表單，沒有寫入或擴大權限。未切換正式站、未連計費服務。
 
+2026-11-27（台北時間）：活動月曆 `88fdefa` 的 [CI](https://github.com/helloapple080/HsuFamily/actions/runs/46004520144) 通過。依第 4 節先建置、乾跑並確認隔離 D1 沒有待套遷移，未執行遷移。隔離 Worker `c156f8c6…` → `ab34ea2f…`，新版承接 100% 流量。未登入開首頁、`/calendar` 或 `/api/hosted/auth/me` 仍導向 Access；以已登入的管理員在 Chrome 確認預設開啟「活動月曆」、可切換「拜拜日期」再切回、重新整理後仍預設月曆。沒有寫入家族資料，不改 Access、費用方案、正式站或公開展示。
+
 下一步仍是實機手機與第二個經本人核准的帳號，驗證唯讀、拒寫與撤權；白名單未擴大前，不會把這些標成通過。照片另作決策：硬性避免超額扣款時，不接 R2／Images；若照片優先且能用 Supabase Free 的 1 GB，再獨立驗證既有回退版，不直接搬正式資料。
