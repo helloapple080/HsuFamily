@@ -60,6 +60,8 @@ pnpm dev:cloudflare</pre>
 <ul><li>
 <p><code>frontend/spa/index.html</code> 設定手機視窗；共用 <code>PortalLayout</code> 以 <code>md</code> 斷點切換手機底部導覽和桌面側欄。手機主導覽觸控高度至少 48 CSS px，標示 <code>aria-current</code>，右上選單只放帳號與顯示設定。活動月曆保留七欄，只有月曆區能左右捲，不應讓整頁橫向捲動。</p>
 </li><li>
+<p><code>HostedCalendarViews</code> 先顯示「活動月曆」，「拜拜日期」排第二；<code>HostedCalendarViews.test.tsx</code> 驗證預設檢視、鍵盤焦點順序和雙向切換。這次只調整共用私人頁面，沒有修改 API、資料庫或公開展示版。</p>
+</li><li>
 <p>備忘表單在 320×568、390×844 和 568×320 檢查不橫向溢出，表單本體可捲而按鈕固定在底部。開啟時焦點停在標題，取消時回到觸發按鈕。模擬尺寸可驗證布局，實機鍵盤和日期選擇器仍要另驗。</p>
 </li><li>
 <p>在隔離站使用已核准帳號，以 320×568、390×844 的 CSS 視窗尺寸檢查主要頁面與選單，實際換月、搜尋並開啟表單；比較整頁捲動寬度與視窗內容寬度。Safari／Chrome 真機另外測斷點、觸控、地址列、鍵盤遮擋及回到上一頁。</p>
