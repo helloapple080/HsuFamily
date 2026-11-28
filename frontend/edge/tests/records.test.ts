@@ -101,6 +101,22 @@ describe('D1 初始資料表', () => {
 })
 
 describe('D1 家族資料 API', () => {
+  it('以包含首尾的重疊日期及關鍵字找出跨年行程，支援分頁', async () => {
+    migrate()
+    const before = await call('itineraries', '', { method: 'POST', body: { ...itinerary, title: '旅行跨年', date: '2026-12-30', endDate: '2027-01-03' } })
+    const sameDay = await call('itineraries', '', { method: 'POST', body: { ...itinerary, title: '旅行當日', date: '2027-01-04' } })
+    await call('itineraries', '', { method: 'POST', body: { ...itinerary, title: '旅行太晚', date: '2027-01-05' } })
+    await call('itineraries', '', { method: 'POST', body: { ...itinerary, title: '不是關鍵字', date: '2027-01-03' } })
+    const results = await call('itineraries', '/search?keyword=旅行&from=2027-01-03&to=2027-01-04&limit=1')
+    expect(results.response.status).toBe(200)
+    expect(results.data).toEqual([sameDay.data])
+    const { id } = fixtureRow.parse(sameDay.data)
+    expect((await call('itineraries', `/search?keyword=旅行&from=2027-01-03&to=2027-01-04&limit=1&cursorDate=2027-01-04&cursorId=${id}`)).data).toEqual([before.data])
+    expect((await call('itineraries', '?from=2027-01-06')).data).toEqual([])
+    expect((await call('itineraries', '?from=2027-01-04&to=2027-01-03')).response.status).toBe(400)
+    expect((await call('itineraries', '?from=2027-02-30')).response.status).toBe(400)
+  })
+
   it('僅對管理員列出停用成員，並保留生日的民用日期', async () => {
     migrate()
     const inactive = await call('members', '', { method: 'POST', body: { ...member, name: '停用', isActive: false, sortOrder: 0 } })

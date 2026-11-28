@@ -62,6 +62,8 @@ pnpm dev:cloudflare</pre>
 </li><li>
 <p><code>HostedCalendarViews</code> 先顯示「活動月曆」，「拜拜日期」排第二；<code>HostedCalendarViews.test.tsx</code> 驗證預設檢視、鍵盤焦點順序和雙向切換。這次只調整共用私人頁面，沒有修改 API、資料庫或公開展示版。</p>
 </li><li>
+<p>Cloudflare 私人站的行程區間沿用 <code>date</code>／<code>endDate</code>，查詢時以 <code>from</code>／<code>to</code> 對整個可見資料集做包含首尾的重疊篩選，再套用游標。月曆的 <code>GET /api/hosted/agenda</code> 只回傳每筆的來源、識別碼、標題與日期，限六週及 500 筆，授權及禁止共用快取與原 API 相同。寫入原紀錄後失效摘要，不產生月曆副本，不需 D1 遷移。</p>
+</li><li>
 <p>備忘表單在 320×568、390×844 和 568×320 檢查不橫向溢出，表單本體可捲而按鈕固定在底部。開啟時焦點停在標題，取消時回到觸發按鈕。模擬尺寸可驗證布局，實機鍵盤和日期選擇器仍要另驗。</p>
 </li><li>
 <p>在隔離站使用已核准帳號，以 320×568、390×844 的 CSS 視窗尺寸檢查主要頁面與選單，實際換月、搜尋並開啟表單；比較整頁捲動寬度與視窗內容寬度。Safari／Chrome 真機另外測斷點、觸控、地址列、鍵盤遮擋及回到上一頁。</p>

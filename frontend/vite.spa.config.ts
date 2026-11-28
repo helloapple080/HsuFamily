@@ -7,6 +7,7 @@ const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 export default defineConfig({
   root: local('./spa/'),
   plugins: [react()],
+  define: { 'process.env.NEXT_PUBLIC_PORTAL_RUNTIME': JSON.stringify('cloudflare') },
   css: { postcss: local('./') },
   resolve: {
     alias: [

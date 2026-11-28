@@ -9,8 +9,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import AdminOnly from '@/components/common/AdminOnly'
 import { EventDialog } from '@/components/features/calendar/EventDialog'
 import { useCalendarEvents } from '@/hooks/useCalendarEvents'
+import { useCalendarAgenda } from '@/hooks/useCalendarAgenda'
+import { isCloudflarePortal } from '@/lib/hosted/mode'
 import { getMonthLunarInfo } from '@/lib/lunar'
 import { useAuthStore } from '@/stores/authStore'
+import AgendaDay from './AgendaDay'
 
 const monthNames = ['一月', '二月', '三月', '四月', '五月', '六月', '七月', '八月', '九月', '十月', '十一月', '十二月']
 const dayNames = ['日', '一', '二', '三', '四', '五', '六']
@@ -34,6 +37,9 @@ export default function ActivityCalendar() {
   const queryStart = utcDayStart(startOfWeek(startOfMonth(currentDate)))
   const queryEnd = utcDayEnd(endOfWeek(endOfMonth(currentDate)))
   const { data: events = [], isLoading, isError, refetch } = useCalendarEvents(queryStart, queryEnd)
+  const { data: agenda = [], isLoading: agendaLoading, isError: agendaError, refetch: refetchAgenda } =
+    useCalendarAgenda(queryStart.slice(0, 10), queryEnd.slice(0, 10))
+  const visibleDate = selectedDate && lunarDays.some(({ solarDate }) => solarDate === selectedDate) ? selectedDate : null
 
   return (
     <div className="space-y-6">
@@ -67,7 +73,7 @@ export default function ActivityCalendar() {
                 <ChevronRight aria-hidden="true" />
               </Button>
               <AdminOnly>
-                <EventDialog defaultDate={new Date()}>
+                <EventDialog defaultDate={visibleDate ? new Date(`${visibleDate}T00:00:00`) : new Date()}>
                   <Button className="h-11 gap-2 glass-button" aria-label="新增事件">
                     <Plus aria-hidden="true" />
                     新增
@@ -78,6 +84,10 @@ export default function ActivityCalendar() {
           </CardTitle>
         </CardHeader>
         <CardContent>
+          {isCloudflarePortal ? <p className="mb-3 text-sm text-muted-foreground">選日期可查看當天的行程與到期家務。</p> : null}
+          {isCloudflarePortal && agendaError ? (
+            <p role="alert" className="mb-3 text-sm">暫時無法載入行程及到期家務。<Button type="button" variant="ghost" onClick={() => void refetchAgenda()}>重試</Button></p>
+          ) : null}
           {isLoading ? (
             <div className="flex h-[400px] items-center justify-center" role="status">載入行事曆中…</div>
           ) : isError ? (
@@ -94,6 +104,8 @@ export default function ActivityCalendar() {
                   const isToday = dayInfo.solarDate === format(new Date(), 'yyyy-MM-dd')
                   const isSelected = selectedDate === dayInfo.solarDate
                   const dayEvents = events.filter((event) => event.startDate.startsWith(dayInfo.solarDate))
+                  const agendaCount = agenda.filter(({ start, end }) => start <= dayInfo.solarDate && end >= dayInfo.solarDate).length
+                  const opensDate = isCloudflarePortal || !isAdmin
                   const hasFestival = dayInfo.festivals.length > 0 || dayInfo.solarFestivals.length > 0
                   const isWorship = dayInfo.lunarDay === '初一' || dayInfo.lunarDay === '十五'
                   const accessibleLunarDate = `農曆${dayInfo.isLeapMonth ? '閏' : ''}${dayInfo.lunarMonth}月${dayInfo.lunarDay}`
@@ -101,9 +113,9 @@ export default function ActivityCalendar() {
                   const dayButton = (
                     <button
                       type="button"
-                      aria-label={accessibleDate}
-                      aria-pressed={!isAdmin ? isSelected : undefined}
-                      onClick={!isAdmin ? () => setSelectedDate(dayInfo.solarDate) : undefined}
+                      aria-label={agendaCount ? `${accessibleDate}，${agendaCount} 筆行程或到期家務` : accessibleDate}
+                      aria-pressed={opensDate ? isSelected : undefined}
+                      onClick={opensDate ? () => setSelectedDate(dayInfo.solarDate) : undefined}
                       className={`min-h-16 min-w-11 w-full rounded-lg p-2 text-left outline-none transition-colors hover:bg-[var(--accent)] focus-visible:ring-2 focus-visible:ring-ring ${
                         isToday ? 'bg-[var(--primary)]/10 ring-1 ring-[var(--primary)]' : ''
                       } ${isSelected ? 'bg-[var(--accent)]' : ''}`}
@@ -114,12 +126,13 @@ export default function ActivityCalendar() {
                           {hasFestival ? (dayInfo.festivals[0] || dayInfo.solarFestivals[0]) : isWorship ? '拜拜' : dayInfo.displayText}
                         </span>
                       </span>
+                      {agendaCount ? <span className="mt-1 block text-xs font-medium text-primary">{agendaCount} 筆</span> : null}
                     </button>
                   )
 
                   return (
                     <article key={dayInfo.solarDate} role="gridcell" className="min-h-24 min-w-0 rounded-lg">
-                      {isAdmin ? <EventDialog defaultDate={new Date(`${dayInfo.solarDate}T00:00:00`)}>{dayButton}</EventDialog> : dayButton}
+                      {opensDate ? dayButton : <EventDialog defaultDate={new Date(`${dayInfo.solarDate}T00:00:00`)}>{dayButton}</EventDialog>}
                       <div className="mt-1 space-y-1">
                         {dayEvents.slice(0, 2).map((event) => isAdmin ? (
                           <EventDialog key={event.id} event={event}>
@@ -137,6 +150,10 @@ export default function ActivityCalendar() {
                 })}
                 </div>
               </div>
+              {isCloudflarePortal && visibleDate && !agendaError ? agendaLoading
+                ? <p role="status" className="mt-3 text-sm text-muted-foreground">正在載入行程與家務…</p>
+                : <AgendaDay date={visibleDate} items={agenda.filter(({ start, end }) => start <= visibleDate && end >= visibleDate)} />
+                : null}
             </>
           )}
         </CardContent>

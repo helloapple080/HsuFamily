@@ -11,15 +11,18 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useDeleteItinerary, useItineraries } from '@/hooks/useItineraries'
-import { isHostedMode } from '@/lib/hosted/mode'
+import { useDeleteItinerary, useItineraries, type ItineraryDates } from '@/hooks/useItineraries'
+import { isCloudflarePortal, isHostedMode } from '@/lib/hosted/mode'
 import PrivatePhotos from '@/components/features/media/PrivatePhotos'
 
 export default function ItinerariesPage() {
   const [searchQuery, setSearchQuery] = useState('')
-  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [fromDay, setFromDay] = useState('')
+  const [toDay, setToDay] = useState('')
+  const [filters, setFilters] = useState<ItineraryDates & { query?: string }>({})
+  const [filterError, setFilterError] = useState(false)
   const deleteMutation = useDeleteItinerary()
-  const { data, fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, status, refetch } = useItineraries(debouncedQuery)
+  const { data, fetchNextPage, hasNextPage, isFetching, isFetchingNextPage, status, refetch } = useItineraries(filters.query, filters)
 
   return (
     <div className="space-y-6">
@@ -29,29 +32,46 @@ export default function ItinerariesPage() {
             <MapPinned aria-hidden="true" className="size-6" />
             歷年行程
           </h1>
-          <p className="mt-1 text-sm text-[var(--muted-foreground)]">家庭行程紀錄 — 支援標籤篩選與文字搜尋</p>
+          <p className="mt-1 text-sm text-muted-foreground">查找家族的行程與回憶，可搜尋標題、地點、描述或標籤。</p>
         </div>
-        <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
-          <form onSubmit={(event) => { event.preventDefault(); setDebouncedQuery(searchQuery) }} className="flex flex-1 gap-2">
-            <div className="flex-1">
-              <Label htmlFor="itinerary-search" className="sr-only">搜尋行程</Label>
-              <Input id="itinerary-search" type="search" autoComplete="off" maxLength={isHostedMode ? 100 : 200} placeholder="搜尋行程…" className="h-11 w-full bg-[var(--secondary)] sm:w-64 glass-input" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
-            </div>
-            <Button type="submit" variant="secondary" className="h-11 gap-2">
-              <Search aria-hidden="true" />
-              搜尋
-            </Button>
-          </form>
-          <AdminOnly>
-            <ItineraryDialog>
-              <Button className="h-11 gap-2 whitespace-nowrap glass-button">
-                <Plus aria-hidden="true" />
-                新增行程
-              </Button>
-            </ItineraryDialog>
-          </AdminOnly>
-        </div>
+        <AdminOnly>
+          <ItineraryDialog>
+            <Button className="h-11 gap-2 whitespace-nowrap glass-button"><Plus aria-hidden="true" />新增行程</Button>
+          </ItineraryDialog>
+        </AdminOnly>
       </header>
+      <form role="search" aria-label="歷年行程篩選" className="space-y-3" onSubmit={(event) => {
+        event.preventDefault()
+        const reversed = Boolean(fromDay && toDay && fromDay > toDay)
+        setFilterError(reversed)
+        if (!reversed) setFilters({ query: searchQuery.trim(), from: fromDay || undefined, to: toDay || undefined })
+      }}>
+        <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,10rem)_minmax(0,10rem)_auto]">
+          <div className="min-w-0 space-y-2">
+            <Label htmlFor="itinerary-search">搜尋行程</Label>
+            <Input id="itinerary-search" type="search" autoComplete="off" maxLength={isHostedMode ? 100 : 200} placeholder="例如：旅行、聚餐" className="h-11 glass-input" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} />
+          </div>
+          {isCloudflarePortal ? <>
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor="itinerary-filter-from">查詢起日</Label>
+              <Input id="itinerary-filter-from" type="date" min="0001-01-01" max="9999-12-31" className="h-11 glass-input" value={fromDay} onChange={(event) => { setFromDay(event.target.value); setFilterError(false) }} />
+            </div>
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor="itinerary-filter-to">查詢迄日</Label>
+              <Input id="itinerary-filter-to" type="date" min="0001-01-01" max="9999-12-31" className="h-11 glass-input" value={toDay} onChange={(event) => { setToDay(event.target.value); setFilterError(false) }}
+                aria-invalid={filterError} aria-describedby={filterError ? 'itinerary-filter-error' : undefined} />
+            </div>
+          </> : null}
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="secondary" className="h-11 gap-2"><Search aria-hidden="true" />搜尋</Button>
+            {searchQuery || fromDay || toDay || filters.query || filters.from || filters.to ? <Button type="button" variant="ghost" className="h-11" onClick={() => {
+              setSearchQuery(''); setFromDay(''); setToDay(''); setFilters({}); setFilterError(false)
+            }}>清除</Button> : null}
+          </div>
+        </div>
+        {filterError ? <p id="itinerary-filter-error" role="alert" className="text-sm text-destructive">查詢迄日不能早於起日。</p>
+          : isCloudflarePortal ? <p className="text-xs text-muted-foreground">日期可只填一端；會找出與查詢期間有重疊的行程。</p> : null}
+      </form>
 
       <div className="space-y-3">
         {status === 'pending' ? (
@@ -65,7 +85,9 @@ export default function ItinerariesPage() {
         ) : (
           <>
             {data.pages.flatMap((page) => page).map((item) => {
-              const dateParts = item.date.split('T')[0].split('-')
+              const startDay = item.date.slice(0, 10)
+              const endDay = item.endDate?.slice(0, 10)
+              const dateParts = startDay.split('-')
               return (
                 <article key={item.id}>
                   <Card className="glass-panel relative border-0">
@@ -76,6 +98,7 @@ export default function ItinerariesPage() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <h2 className="truncate font-medium">{item.title}</h2>
+                        {endDay && endDay !== startDay ? <p className="break-words text-sm text-muted-foreground">{startDay} ～ {endDay}</p> : null}
                         <p className="flex items-center gap-1 truncate text-sm text-[var(--muted-foreground)]">
                           {item.location && <><MapPinned aria-hidden="true" className="size-4" />{item.location}<span aria-hidden="true">·</span></>}
                           <Users aria-hidden="true" className="size-4" />{item.participants?.length || 0} 人

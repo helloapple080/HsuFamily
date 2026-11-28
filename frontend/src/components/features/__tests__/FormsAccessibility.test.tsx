@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import LoginForm from '@/components/features/auth/LoginForm'
@@ -62,7 +62,7 @@ describe('accessible bounded forms', () => {
   it.each([
     [<EventDialog key="event-required"><button>新增事件</button></EventDialog>, ['標題', '類型', '日期']],
     [<MemberDialog key="member-required"><button>新增成員</button></MemberDialog>, ['姓名', '稱謂', '國曆生日']],
-    [<ItineraryDialog key="itinerary-required"><button>新增行程</button></ItineraryDialog>, ['標題', '日期']],
+    [<ItineraryDialog key="itinerary-required"><button>新增行程</button></ItineraryDialog>, ['標題', '開始日期']],
   ])('shows and programs every required field', async (component, labels) => {
     const user = userEvent.setup()
     render(component)
@@ -70,6 +70,24 @@ describe('accessible bounded forms', () => {
     const dialog = screen.getByRole('dialog')
     expect(within(dialog).getAllByText('必填')).toHaveLength(labels.length)
     labels.forEach((label) => expect(within(dialog).getByLabelText(label)).toBeRequired())
+  })
+
+  it('儲存跨年行程的結束日期，拒絕反向範圍', async () => {
+    const user = userEvent.setup()
+    render(<ItineraryDialog><button>新增行程</button></ItineraryDialog>)
+    await user.click(screen.getByRole('button', { name: '新增行程' }))
+    await user.type(screen.getByLabelText('標題'), '跨年家庭旅行')
+    fireEvent.change(screen.getByLabelText('開始日期'), { target: { value: '2026-12-30' } })
+    const end = screen.getByLabelText('結束日期（選填）')
+    fireEvent.change(end, { target: { value: '2026-12-29' } })
+    await user.click(screen.getByRole('button', { name: '儲存' }))
+    expect(await screen.findByText('結束日期不能早於開始日期')).toBeVisible()
+    expect(mutations.itineraryCreate).not.toHaveBeenCalled()
+    fireEvent.change(end, { target: { value: '2027-01-03' } })
+    await user.click(screen.getByRole('button', { name: '儲存' }))
+    await waitFor(() => expect(mutations.itineraryCreate).toHaveBeenCalledWith(expect.objectContaining({
+      date: '2026-12-30T00:00:00.000Z', endDate: '2027-01-03T00:00:00.000Z',
+    })))
   })
 
   it('keeps the event dialog open and announces a mutation failure', async () => {

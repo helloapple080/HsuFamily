@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import api from '@/lib/api'
 import { householdDatesHeader, householdLimit, householdNote, type HouseholdInput, type HouseholdNote } from '@/lib/hosted/household-contract'
+import { agendaKey } from '@/lib/hosted/agenda-contract'
 import { versionHeaders } from '@/lib/recordVersion'
 import { useAuthStore } from '@/stores/authStore'
 import type { ApiResponse } from '@/types/api'
@@ -17,7 +18,10 @@ export function useHouseholdNotes() {
   const userId = useAuthStore((state) => state.user?.id)
   const queryKey = ['hosted-household', userId] as const
   const client = useQueryClient()
-  const refresh = () => client.invalidateQueries({ queryKey })
+  const refresh = () => Promise.all([
+    client.invalidateQueries({ queryKey }),
+    client.invalidateQueries({ queryKey: agendaKey }),
+  ])
 
   const notes = useQuery({
     queryKey, enabled: Boolean(userId), staleTime: 0,

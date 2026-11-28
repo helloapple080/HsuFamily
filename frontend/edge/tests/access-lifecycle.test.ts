@@ -95,6 +95,40 @@ async function expectOriginalRecord(identity: Identity) {
 }
 
 describe('Cloudflare 私人 API 權限整合演練', () => {
+  it('月曆摘要只提供核准家人，選出跨日行程和有日期的備忘，不回傳全文', async () => {
+    const path = '/api/hosted/agenda?start=2027-01-01&end=2027-01-31'
+    const env = { DB: database(), ACCESS_ISSUER: issuer, ACCESS_AUDIENCE: audience, PORTAL_ORIGIN: origin }
+    expect((await worker.fetch(new Request(`${origin}${path}`), env)).status).toBe(401)
+    expect((await call('unlisted', path)).status).toBe(403)
+    expect((await call('reader', path, 'POST')).status).toBe(403)
+    const trip = {
+      title: '跨年行程', date: '2026-12-30', endDate: '2027-01-02',
+      description: '這段不進月曆', tags: [], participants: [],
+    }
+    const result = await call('admin', '/api/hosted/itineraries', 'POST', origin, trip)
+    expect(result.status).toBe(201)
+    const readId = async (response: Response) => z.object({ data: z.object({ id: z.uuid() }) }).parse(await response.json()).data.id
+    const tripId = await readId(result)
+    const dueId = await readId(await call('admin', householdPath, 'POST', origin, { ...note, title: '換濾芯', completedOn: null, dueOn: '2027-01-31' }))
+    const undatedId = await readId(await call('admin', householdPath, 'POST', origin, note))
+    try {
+      const response = await call('reader', path)
+      expect(response.status).toBe(200)
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store')
+      const body = z.object({ data: z.array(z.unknown()) }).parse(await response.json())
+      expect(body.data).toEqual([
+        { kind: 'itinerary', id: tripId, title: '跨年行程', start: '2026-12-30', end: '2027-01-02' },
+        { kind: 'household', id: dueId, title: '換濾芯', start: '2027-01-31', end: '2027-01-31' },
+      ])
+      expect((await call('reader', '/api/hosted/agenda?start=2027-02-01&end=2027-01-31')).status).toBe(400)
+      expect((await call('reader', '/api/hosted/agenda?start=2027-01-01&end=2027-04-01')).status).toBe(400)
+      expect((await call('reader', `${path}&start=2027-01-15`)).status).toBe(400)
+    } finally {
+      await call('admin', `/api/hosted/itineraries/${tripId}`, 'DELETE')
+      for (const id of [dueId, undatedId]) await call('admin', `${householdPath}/${id}`, 'DELETE')
+    }
+  })
+
   it('已核准的唯讀家人可查詢，但新增、修改與刪除均無效', async () => {
     const session = await call('reader', sessionPath)
     expect(session.status).toBe(200)

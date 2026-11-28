@@ -15,6 +15,15 @@ const hookState = vi.hoisted(() => ({
   detailArgs: vi.fn(),
   refetch: vi.fn(),
 }))
+const agenda = vi.hoisted(() => ({
+  items: [] as { kind: 'itinerary' | 'household'; id: string; title: string; start: string; end: string }[],
+  privateMode: false,
+  isError: false,
+}))
+vi.mock('@/lib/hosted/mode', () => ({ get isCloudflarePortal() { return agenda.privateMode }, isHostedMode: true }))
+vi.mock('@/hooks/useCalendarAgenda', () => ({
+  useCalendarAgenda: () => ({ data: agenda.items, isError: agenda.isError, isLoading: false, refetch: vi.fn() }),
+}))
 
 vi.mock('@/hooks/useCalendarEvents', () => ({
   useCalendarEvents: (start: string, end: string) => {
@@ -61,6 +70,9 @@ describe('ActivityCalendar', () => {
     mutations.create.mockReset()
     mutations.update.mockReset()
     hookState.events = []
+    agenda.items = []
+    agenda.privateMode = false
+    agenda.isError = false
     hookState.detail = null
     hookState.detailLoading = false
     hookState.detailError = null
@@ -92,6 +104,24 @@ describe('ActivityCalendar', () => {
     const finalDayTimedEvent = new Date('2026-08-01T21:45:00.000Z')
     const requestedEnd = new Date(hookState.range.mock.calls[0][1])
     expect(requestedEnd.getTime()).toBeGreaterThanOrEqual(finalDayTimedEvent.getTime())
+  })
+
+  it('私站管理員可查看所點日期的跨日行程與到期備忘，不顯示其他日期的事項', () => {
+    agenda.privateMode = true
+    useAuthStore.setState({ isAdmin: true })
+    agenda.items = [
+      { kind: 'itinerary', id: 'a', title: '暑假旅行', start: '2026-06-29', end: '2026-07-02' },
+      { kind: 'household', id: 'b', title: '換濾芯', start: '2026-07-01', end: '2026-07-01' },
+      { kind: 'household', id: 'c', title: '水塔保養', start: '2026-07-02', end: '2026-07-02' },
+    ]
+    render(<ActivityCalendar />)
+    fireEvent.click(screen.getByRole('button', { name: /2026年7月1日，農曆五月十七/ }))
+    expect(screen.getByRole('heading', { name: '2026-07-01 的行程與家務' })).toBeVisible()
+    expect(screen.getByText('暑假旅行')).toBeVisible()
+    expect(screen.getByText('換濾芯')).toBeVisible()
+    expect(screen.queryByText('水塔保養')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '新增事件' })).toBeVisible()
   })
 
   it.each([

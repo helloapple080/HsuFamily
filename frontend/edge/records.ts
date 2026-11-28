@@ -63,19 +63,28 @@ function checkedParams(request: Request, allowed: readonly string[]) {
 
 async function listItineraries(request: Request, db: D1Database) {
   // 舊分頁請求可能附上空白 query；有內容的搜尋一律使用 keyword。
-  const params = checkedParams(request, ['query', 'keyword', 'limit', 'pageSize', 'cursorDate', 'cursorId'])
+  const params = checkedParams(request, ['query', 'keyword', 'limit', 'pageSize', 'cursorDate', 'cursorId', 'from', 'to'])
   if (!params) return portalResponse(400, '搜尋或分頁條件不正確')
   const query = itineraryQuery.safeParse({
     keyword: params.get('keyword') ?? undefined, limit: params.get('limit') ?? params.get('pageSize') ?? undefined,
     cursorDate: params.get('cursorDate') ?? undefined, cursorId: params.get('cursorId') ?? undefined,
+    from: params.get('from') ?? undefined, to: params.get('to') ?? undefined,
   })
   if (!query.success) return portalResponse(400, '搜尋或分頁條件不正確')
-  const { keyword, limit, cursorDate, cursorId } = query.data
+  const { keyword, limit, cursorDate, cursorId, from, to } = query.data
   // 相容 PostgREST 版移除 * 的行為；instr 不把 % 或 _ 視為萬用字元。
   const needle = keyword?.replaceAll('*', '').toLowerCase()
   if (needle === '') return portalResponse(200, '查詢成功', [])
   const conditions: string[] = ["kind = 'itineraries'"]
   const args: (string | number)[] = []
+  if (to) {
+    conditions.push('itinerary_date <= ?')
+    args.push(to)
+  }
+  if (from) {
+    conditions.push("coalesce(json_extract(payload, '$.endDate'), itinerary_date) >= ?")
+    args.push(from)
+  }
   if (cursorDate && cursorId) {
     conditions.push('(itinerary_date, id) < (?, ?)')
     args.push(cursorDate, cursorId.toLowerCase())

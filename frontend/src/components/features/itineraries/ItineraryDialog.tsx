@@ -22,9 +22,12 @@ import type { Itinerary, UpsertItineraryRequest } from '@/types/event'
 
 export const itinerarySchema = z.object({
   title: z.string().trim().min(1, '請輸入行程標題').max(200, '最多 200 個字元'),
-  date: z.string().min(1, '請選擇出發日期'),
+  date: z.iso.date({ error: '請選擇有效的開始日期' }).refine((date) => !date.startsWith('0000')),
+  endDate: z.union([z.literal(''), z.iso.date({ error: '請選擇有效的結束日期' }).refine((date) => !date.startsWith('0000'))]),
   location: z.string().max(200, '最多 200 個字元').optional(),
   description: z.string().max(4000, '最多 4000 個字元').optional(),
+}).refine(({ date, endDate }) => !endDate || date <= endDate, {
+  path: ['endDate'], message: '結束日期不能早於開始日期',
 })
 
 type ItineraryFormValues = z.infer<typeof itinerarySchema>
@@ -37,6 +40,7 @@ interface ItineraryDialogProps {
 function itineraryFormDefaults(itinerary?: Itinerary): ItineraryFormValues {
   return {
     title: itinerary?.title || '', date: itinerary?.date ? itinerary.date.split('T')[0] : '',
+    endDate: itinerary?.endDate?.slice(0, 10) ?? '',
     location: itinerary?.location || '', description: itinerary?.description || '',
   }
 }
@@ -63,7 +67,7 @@ export function ItineraryDialog({ itinerary, children }: ItineraryDialogProps) {
       tags: original?.tags || [],
       participants: original?.participants || [],
       photos: original?.photos || [],
-      endDate: original?.endDate,
+      endDate: data.endDate ? `${data.endDate}T00:00:00.000Z` : null,
       notes: original?.notes,
       linkedEventId: original?.linkedEventId,
     }
@@ -91,7 +95,7 @@ export function ItineraryDialog({ itinerary, children }: ItineraryDialogProps) {
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain glass-panel-strong sm:max-w-[425px]">
         <DialogHeader>
           <DialogTitle>{itinerary ? '編輯歷年行程' : '新增歷年行程'}</DialogTitle>
-          <DialogDescription>記錄行程日期、地點與心得。</DialogDescription>
+          <DialogDescription>記錄行程日期、地點與心得。單日行程可留空結束日期。</DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
           {formError && <p id="itinerary-form-error" role="alert" className="text-sm text-destructive">{formError}</p>}
@@ -101,16 +105,21 @@ export function ItineraryDialog({ itinerary, children }: ItineraryDialogProps) {
             {errors.title && <p id="itinerary-title-error" role="alert" className="text-xs text-destructive">{errors.title.message}</p>}
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between gap-2"><Label htmlFor="itinerary-date">日期</Label><span className="text-xs text-destructive">必填</span></div>
+            <div className="min-w-0 space-y-2">
+              <div className="flex items-center justify-between gap-2"><Label htmlFor="itinerary-date">開始日期</Label><span className="text-xs text-destructive">必填</span></div>
               <Input id="itinerary-date" className="h-11 glass-input" type="date" autoComplete="off" required aria-invalid={Boolean(errors.date)} aria-describedby={errors.date ? 'itinerary-date-error' : undefined} {...register('date')} />
               {errors.date && <p id="itinerary-date-error" role="alert" className="text-xs text-destructive">{errors.date.message}</p>}
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="itinerary-location">地點</Label>
-              <Input id="itinerary-location" className="h-11 glass-input" autoComplete="off" maxLength={200} placeholder="例如：日本京都" aria-invalid={Boolean(errors.location)} aria-describedby={errors.location ? 'itinerary-location-error' : undefined} {...register('location')} />
-              {errors.location && <p id="itinerary-location-error" role="alert" className="text-xs text-destructive">{errors.location.message}</p>}
+            <div className="min-w-0 space-y-2">
+              <Label htmlFor="itinerary-end-date">結束日期（選填）</Label>
+              <Input id="itinerary-end-date" className="h-11 glass-input" type="date" autoComplete="off" aria-invalid={Boolean(errors.endDate)} aria-describedby={errors.endDate ? 'itinerary-end-date-error' : undefined} {...register('endDate')} />
+              {errors.endDate && <p id="itinerary-end-date-error" role="alert" className="text-xs text-destructive">{errors.endDate.message}</p>}
             </div>
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="itinerary-location">地點</Label>
+            <Input id="itinerary-location" className="h-11 glass-input" autoComplete="off" maxLength={200} placeholder="例如：日本京都" aria-invalid={Boolean(errors.location)} aria-describedby={errors.location ? 'itinerary-location-error' : undefined} {...register('location')} />
+            {errors.location && <p id="itinerary-location-error" role="alert" className="text-xs text-destructive">{errors.location.message}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="itinerary-description">行程描述／筆記</Label>

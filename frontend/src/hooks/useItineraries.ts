@@ -10,15 +10,21 @@ import { isDemoMode } from '@/lib/demo/config'
 import { demoItineraries } from '@/lib/demo/fixtures'
 import { rejectDemoWrite } from '@/lib/demo/actions'
 import { isVersionConflict, versionConflictMessage, versionHeaders, type RecordVersion } from '@/lib/recordVersion'
+import { agendaKey } from '@/lib/hosted/agenda-contract'
 
 interface ItineraryPageParam {
   cursorDate?: string
   cursorId?: string
 }
 
-export function useItineraries(query?: string) {
+export interface ItineraryDates {
+  from?: string
+  to?: string
+}
+
+export function useItineraries(query?: string, { from, to }: ItineraryDates = {}) {
   return useInfiniteQuery({
-    queryKey: ['itineraries', query],
+    queryKey: ['itineraries', query, from, to],
     queryFn: async ({ pageParam, signal }) => {
       if (isDemoMode) {
         const keyword = query?.trim().toLocaleLowerCase('zh-TW')
@@ -26,20 +32,23 @@ export function useItineraries(query?: string) {
           .filter(Boolean)
           .some((value) => value?.toLocaleLowerCase('zh-TW').includes(keyword)))
       }
-      if (query?.trim()) {
+      const { cursorDate, cursorId } = pageParam
+      const keyword = query?.trim()
+      if (keyword) {
         const res = await api.get<ApiResponse<Itinerary[]>>('/api/hosted/itineraries/search', {
           signal,
-          params: { keyword: query.trim(), limit: 50 },
+          params: { keyword, from, to, cursorDate, cursorId, limit: from || to ? 20 : 50 },
         })
         if (!res.data.success) throw new Error(res.data.message)
         return res.data.data ?? []
       }
 
-      const { cursorDate, cursorId } = pageParam
       const res = await api.get<ApiResponse<Itinerary[]>>('/api/hosted/itineraries', {
         signal,
         params: {
           query,
+          from,
+          to,
           cursorDate,
           cursorId,
           pageSize: 20,
@@ -50,7 +59,7 @@ export function useItineraries(query?: string) {
     },
     initialPageParam: {} as ItineraryPageParam,
     getNextPageParam: (lastPage) => {
-      if (query?.trim()) return undefined
+      if (query?.trim() && !from && !to) return undefined
       if (lastPage.length < 20) return undefined
       const lastItem = lastPage[lastPage.length - 1]
       return {
@@ -74,6 +83,7 @@ export function useCreateItinerary() {
     onSuccess: () => {
       toast.success('新增行程成功')
       queryClient.invalidateQueries({ queryKey: ['itineraries'] })
+      queryClient.invalidateQueries({ queryKey: agendaKey })
     },
     onError: (err: Error) => toast.error('新增失敗', { description: err.message }),
   })
@@ -91,6 +101,7 @@ export function useUpdateItinerary() {
     onSuccess: () => {
       toast.success('更新行程成功')
       queryClient.invalidateQueries({ queryKey: ['itineraries'] })
+      queryClient.invalidateQueries({ queryKey: agendaKey })
     },
     onError: (err: Error) => {
       if (!isVersionConflict(err)) toast.error('更新失敗', { description: err.message })
@@ -111,6 +122,7 @@ export function useDeleteItinerary() {
     onSuccess: () => {
       toast.success('已刪除行程')
       queryClient.invalidateQueries({ queryKey: ['itineraries'] })
+      queryClient.invalidateQueries({ queryKey: agendaKey })
     },
     onError: (error: Error) => toast.error('刪除失敗', {
       description: isVersionConflict(error) ? versionConflictMessage

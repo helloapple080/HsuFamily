@@ -3,6 +3,7 @@ import { formatLunarDate } from '@/lib/lunar'
 
 export type RecordKind = 'members' | 'itineraries'
 const dateOnly = z.iso.date()
+export const filterDay = dateOnly.refine((value) => !value.startsWith('0000'))
 const civilDate = z.string().transform((value, ctx) => {
   if (value.length === 10 || z.iso.datetime({ offset: true }).safeParse(value).success) {
     const result = dateOnly.safeParse(value.slice(0, 10))
@@ -39,7 +40,9 @@ export const itineraryQuery = z.strictObject({
   keyword: requiredText(100).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
   cursorDate: civilDate.optional(), cursorId: z.uuid().optional(),
+  from: filterDay.optional(), to: filterDay.optional(),
 }).refine((value) => Boolean(value.cursorDate) === Boolean(value.cursorId))
+  .refine(({ from, to }) => !from || !to || from <= to)
 
 export type MemberInput = z.infer<typeof memberInput>
 export type ItineraryInput = z.infer<typeof itineraryInput>
