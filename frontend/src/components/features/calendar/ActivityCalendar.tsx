@@ -34,11 +34,13 @@ export default function ActivityCalendar() {
   const month = currentDate.getMonth() + 1
   const lunarDays = getMonthLunarInfo(year, month)
   const emptyDays = Array.from({ length: new Date(year, month - 1, 1).getDay() })
-  const queryStart = utcDayStart(startOfWeek(startOfMonth(currentDate)))
-  const queryEnd = utcDayEnd(endOfWeek(endOfMonth(currentDate)))
+  const firstOfMonth = startOfMonth(currentDate)
+  const lastOfMonth = endOfMonth(currentDate)
+  const queryStart = utcDayStart(startOfWeek(firstOfMonth))
+  const queryEnd = utcDayEnd(endOfWeek(lastOfMonth))
   const { data: events = [], isLoading, isError, refetch } = useCalendarEvents(queryStart, queryEnd)
   const { data: agenda = [], isLoading: agendaLoading, isError: agendaError, refetch: refetchAgenda } =
-    useCalendarAgenda(queryStart.slice(0, 10), queryEnd.slice(0, 10))
+    useCalendarAgenda(format(firstOfMonth, 'yyyy-MM-dd'), format(lastOfMonth, 'yyyy-MM-dd'))
   const visibleDate = selectedDate && lunarDays.some(({ solarDate }) => solarDate === selectedDate) ? selectedDate : null
 
   return (

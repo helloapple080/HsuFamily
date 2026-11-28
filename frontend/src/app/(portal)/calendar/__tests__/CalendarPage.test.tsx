@@ -19,10 +19,14 @@ const agenda = vi.hoisted(() => ({
   items: [] as { kind: 'itinerary' | 'household'; id: string; title: string; start: string; end: string }[],
   privateMode: false,
   isError: false,
+  range: vi.fn(),
 }))
 vi.mock('@/lib/hosted/mode', () => ({ get isCloudflarePortal() { return agenda.privateMode }, isHostedMode: true }))
 vi.mock('@/hooks/useCalendarAgenda', () => ({
-  useCalendarAgenda: () => ({ data: agenda.items, isError: agenda.isError, isLoading: false, refetch: vi.fn() }),
+  useCalendarAgenda: (start: string, end: string) => {
+    agenda.range(start, end)
+    return { data: agenda.items, isError: agenda.isError, isLoading: false, refetch: vi.fn() }
+  },
 }))
 
 vi.mock('@/hooks/useCalendarEvents', () => ({
@@ -73,6 +77,7 @@ describe('ActivityCalendar', () => {
     agenda.items = []
     agenda.privateMode = false
     agenda.isError = false
+    agenda.range.mockReset()
     hookState.detail = null
     hookState.detailLoading = false
     hookState.detailError = null
@@ -122,6 +127,23 @@ describe('ActivityCalendar', () => {
     expect(screen.queryByText('水塔保養')).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '新增事件' })).toBeVisible()
+  })
+
+  it('月曆摘要只查當月，不把跨年的補位星期算進來', () => {
+    vi.setSystemTime(new Date('2027-01-08T00:00:00Z'))
+    agenda.privateMode = true
+    render(<ActivityCalendar />)
+    expect(agenda.range).toHaveBeenCalledWith('2027-01-01', '2027-01-31')
+    expect(hookState.range).toHaveBeenCalledWith('2026-12-27T00:00:00.000Z', '2027-02-06T23:59:59.999Z')
+  })
+
+  it('摘要載入失敗仍可查看既有活動月曆', () => {
+    agenda.privateMode = true
+    agenda.isError = true
+    render(<ActivityCalendar />)
+    expect(screen.getByRole('alert')).toHaveTextContent('暫時無法載入行程及到期家務')
+    expect(screen.getByRole('grid')).toBeVisible()
+    expect(screen.getByRole('button', { name: '下個月' })).toBeEnabled()
   })
 
   it.each([
