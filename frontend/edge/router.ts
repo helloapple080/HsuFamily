@@ -1,6 +1,7 @@
 import { accessConfig, readPortalUser, verifyAccess, type AccessSettings } from './access'
 import { handleHousehold } from './household'
 import { handleAgenda } from './agenda'
+import { exportDirectory, searchDirectory } from './directory'
 import { portalResponse } from './http'
 
 type RecordArea = 'members' | 'itineraries' | 'worship' | 'events'
@@ -45,7 +46,14 @@ export function createPortal(deps: PortalDependencies) {
       if (!identity) return portalResponse(401, '請使用 Cloudflare Access 登入')
       const user = await deps.readUser(env.DB, identity)
       if (!user) return portalResponse(403, '此帳號沒有家人存取資格')
+      // 只讀搜尋也要求同源，獨立處理，不轉進寫入分派。
+      if (request.method === 'POST' && url.pathname === '/api/hosted/search' && !url.search) {
+        return await searchDirectory(request, env.DB, user.role === 'Admin')
+      }
       if (!read && user.role !== 'Admin') return portalResponse(403, '只有管理員可以更動家族資料')
+      if (request.method === 'POST' && url.pathname === '/api/hosted/export' && !url.search) {
+        return await exportDirectory(request, env.DB)
+      }
 
       const [, area, rest] = route
       const path = rest.slice(1).split('/').filter(Boolean)

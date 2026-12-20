@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -18,7 +18,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useCreateMember, useUpdateMember } from '@/hooks/useMembers'
 import { formatLunarDate } from '@/lib/lunar'
-import { isHostedMode } from '@/lib/hosted/mode'
+import { isCloudflarePortal, isHostedMode } from '@/lib/hosted/mode'
 import { isVersionConflict, versionConflictMessage } from '@/lib/recordVersion'
 import type { Member, UpsertMemberRequest } from '@/types/member'
 
@@ -80,6 +80,7 @@ function memberFormDefaults(member?: Member): MemberFormValues {
 }
 
 export function MemberDialog({ member, children }: MemberDialogProps) {
+  const heading = useRef<HTMLHeadingElement>(null)
   const [open, setOpen] = useState(false)
   const [original, setOriginal] = useState<Member>()
   const [formError, setFormError] = useState<string | null>(null)
@@ -117,9 +118,9 @@ export function MemberDialog({ member, children }: MemberDialogProps) {
       setOpen(nextOpen)
     }}>
       <DialogTrigger render={children} />
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto glass-panel-strong sm:max-w-[475px]">
+      <DialogContent initialFocus={heading} className="max-h-[calc(100dvh-2rem)] overflow-y-auto glass-panel-strong sm:max-w-[475px]">
         <DialogHeader>
-          <DialogTitle>{member ? '編輯家庭成員' : '新增家庭成員'}</DialogTitle>
+          <DialogTitle ref={heading} tabIndex={-1}>{member ? '編輯家庭成員' : '新增家庭成員'}</DialogTitle>
           <DialogDescription>記錄成員的基本資料與國農曆生日。</DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4 pt-2">
@@ -172,10 +173,10 @@ export function MemberDialog({ member, children }: MemberDialogProps) {
             <Textarea id="member-bio" className="glass-input resize-none" autoComplete="off" rows={3} maxLength={4000} aria-invalid={Boolean(errors.bio)} aria-describedby={errors.bio ? 'member-bio-error' : undefined} {...register('bio')} />
             {errors.bio && <p id="member-bio-error" role="alert" className="text-xs text-destructive">{errors.bio.message}</p>}
           </div>
-          {isHostedMode && <div className="flex min-h-11 items-center gap-2">
-            <input id="member-visible" type="checkbox" {...register('isActive')} className="size-5" />
-            <Label htmlFor="member-visible" className="cursor-pointer">向家人顯示此成員及頭像</Label>
-          </div>}
+          {isHostedMode && <Label className="min-h-11 cursor-pointer">
+            <input type="checkbox" {...register('isActive')} className="size-5" />
+            {isCloudflarePortal ? '在家庭成員名單中顯示' : '向家人顯示此成員及頭像'}
+          </Label>}
           <div className="flex justify-end gap-2 pt-4">
             <Button type="button" variant="ghost" className="h-11" disabled={isPending} onClick={() => setOpen(false)}>取消</Button>
             <Button type="submit" className="h-11 glass-button" disabled={isPending}>{isPending ? '儲存中…' : '儲存'}</Button>

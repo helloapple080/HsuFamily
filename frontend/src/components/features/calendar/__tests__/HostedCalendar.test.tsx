@@ -24,7 +24,7 @@ it('家人切換年份可看到農曆對應日期，但不會看到編輯按鈕'
 it('下一次拜拜能跨到隔年，不隨年度清單切換', async () => {
   vi.setSystemTime(new Date('2026-12-31T16:30:00Z'))
   try {
-    vi.spyOn(api, 'get').mockResolvedValue({ data: { data: [
+    vi.spyOn(api, 'get').mockResolvedValue({ data: { success: true, message: '', errors: null, data: [
       { id: '70000000-0000-4000-8000-000000000001', title: '除夕前拜拜', lunarMonth: 12, lunarDay: 15, leapMonthPolicy: 'RegularOnly', notes: '' },
     ] } })
     useAuthStore.getState().login({ id: 'family', role: 'User', username: 'family', email: 'family@example.test', displayName: '家人' })

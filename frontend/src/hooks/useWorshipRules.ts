@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import api from '@/lib/api'
 import { worshipRule, type WorshipInput } from '@/lib/hosted/worship-contract'
+import { getRecordPages } from '@/lib/hosted/record-pages'
 import { useAuthStore } from '@/stores/authStore'
-import type { ApiResponse } from '@/types/api'
 import { versionHeaders, type RecordVersion } from '@/lib/recordVersion'
 
 interface SaveRule {
@@ -28,8 +28,7 @@ export function useWorshipRules() {
     staleTime: 0,
     refetchOnWindowFocus: true,
     queryFn: async ({ signal }) => {
-      const { data } = await api.get<ApiResponse<unknown>>(url, { signal })
-      return z.array(worshipRule).parse(data.data)
+      return z.array(worshipRule).parse(await getRecordPages('worship', signal))
     },
   })
   const save = useMutation({

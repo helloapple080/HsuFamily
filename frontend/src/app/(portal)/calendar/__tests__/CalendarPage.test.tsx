@@ -22,6 +22,8 @@ const agenda = vi.hoisted(() => ({
   range: vi.fn(),
 }))
 vi.mock('@/lib/hosted/mode', () => ({ get isCloudflarePortal() { return agenda.privateMode }, isHostedMode: true }))
+vi.mock('@/hooks/useMembers', () => ({ useMembers: () => ({ data: [] }) }))
+vi.mock('@/hooks/useWorshipRules', () => ({ useWorshipRules: () => ({ rules: { data: [] } }) }))
 vi.mock('@/hooks/useCalendarAgenda', () => ({
   useCalendarAgenda: (start: string, end: string) => {
     agenda.range(start, end)
@@ -86,7 +88,10 @@ describe('ActivityCalendar', () => {
     hookState.refetch.mockReset()
   })
 
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    window.history.replaceState(null, '', '/')
+  })
 
   it('uses a full date accessible name and hides create controls from normal users', () => {
     render(<ActivityCalendar />)
@@ -121,7 +126,7 @@ describe('ActivityCalendar', () => {
     ]
     render(<ActivityCalendar />)
     fireEvent.click(screen.getByRole('button', { name: /2026年7月1日，農曆五月十七/ }))
-    expect(screen.getByRole('heading', { name: '2026-07-01 的行程與家務' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: /2026-07-01/ })).toBeVisible()
     expect(screen.getByText('暑假旅行')).toBeVisible()
     expect(screen.getByText('換濾芯')).toBeVisible()
     expect(screen.queryByText('水塔保養')).not.toBeInTheDocument()

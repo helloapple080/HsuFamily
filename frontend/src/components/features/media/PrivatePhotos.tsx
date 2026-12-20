@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { usePrivatePhotos } from '@/hooks/usePrivatePhotos'
+import { isCloudflarePortal } from '@/lib/hosted/mode'
 import { maxPhotoSlots, type PhotoKind } from '@/lib/hosted/photo-contract'
 import { useAuthStore } from '@/stores/authStore'
 
@@ -19,7 +20,11 @@ interface PrivatePhotosProps {
 
 const mimeTypes = ['image/jpeg', 'image/png', 'image/webp']
 
-export default function PrivatePhotos({ kind, id, title }: PrivatePhotosProps) {
+export default function PrivatePhotos(props: PrivatePhotosProps) {
+  return isCloudflarePortal ? null : <StoragePhotos {...props} />
+}
+
+function StoragePhotos({ kind, id, title }: PrivatePhotosProps) {
   const [open, setOpen] = useState(false)
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null)
   const sectionId = useId()

@@ -1,3 +1,31 @@
 :root.light { color-scheme: light; }
 :root.dark { color-scheme: dark; }
 html.awaiting-portal-reload body { visibility: hidden; }
+
+@layer base {
+  *, ::before, ::after { border-color: var(--border); }
+  html { scroll-padding-block: calc(4rem + env(safe-area-inset-top)) calc(5rem + env(safe-area-inset-bottom)); }
+  button, a { touch-action: manipulation; }
+}
+
+html.light { --card: #fff; }
+html.dark { --muted-foreground: oklch(0.74 0.015 280); --border: oklch(0.31 0.02 280); }
+@media (max-width: 767px) {
+  [data-slot="dialog-content"].glass-panel-strong {
+    background: var(--popover);
+    border-color: var(--border);
+    overscroll-behavior: contain;
+    scroll-padding-block: 1rem 5rem;
+  }
+  [data-slot="dialog-content"].glass-panel-strong form > div:last-child:has(> button[type="submit"]) {
+    position: sticky;
+    bottom: -1rem;
+    z-index: 1;
+    margin-inline: -1rem;
+    margin-bottom: -1rem;
+    padding: 0.75rem 1rem;
+    background: var(--popover);
+    border-top: 1px solid var(--border);
+  }
+  input, textarea, select { font-size: 1rem; }
+}

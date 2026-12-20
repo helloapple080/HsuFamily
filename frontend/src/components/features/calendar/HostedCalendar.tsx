@@ -4,9 +4,12 @@ import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useWorshipRules } from '@/hooks/useWorshipRules'
+import { CalendarDownload } from '@/components/common/CalendarDownload'
+import { DriveText } from '@/components/common/DriveText'
 import { formatLunarDate, solarToLunar } from '@/lib/lunar'
 import { taipeiToday } from '@/lib/hosted/civil-date'
-import { getWorshipDates } from '@/lib/hosted/worship'
+import { worshipEntries } from '@/lib/hosted/family-dates'
+import { isCloudflarePortal } from '@/lib/hosted/mode'
 import type { WorshipInput, WorshipRule } from '@/lib/hosted/worship-contract'
 import { useAuthStore } from '@/stores/authStore'
 import WorshipEditor from './WorshipEditor'
@@ -16,10 +19,10 @@ import { isVersionConflict, versionConflictMessage } from '@/lib/recordVersion'
 
 const emptyRule: WorshipInput = { title: '', lunarMonth: 1, lunarDay: 1, leapMonthPolicy: 'RegularOnly', notes: '' }
 const emptyRules: WorshipRule[] = []
+const rulesHeading = isCloudflarePortal ? '拜拜規則' : '拜拜規則與照片'
 
-function worshipEntries(entries: readonly WorshipRule[], year: number) {
-  return entries.flatMap((rule) => getWorshipDates(rule, year).map((date) => ({ date, rule })))
-    .sort((a, b) => a.date.localeCompare(b.date))
+function yearEntries(entries: readonly WorshipRule[], year: number) {
+  return worshipEntries(entries, year + '-01-01', year + '-12-31')
 }
 
 function lunarLabel(date: string) {
@@ -39,13 +42,13 @@ export default function HostedCalendar() {
   const today = taipeiToday()
   const currentYear = Number(today.slice(0, 4))
   const currentYearDates = useMemo(() => currentYear >= 1901 && currentYear <= 2100
-    ? worshipEntries(entries, currentYear) : [], [entries, currentYear])
-  const dates = useMemo(() => !validYear ? [] : year === currentYear ? currentYearDates : worshipEntries(entries, year),
+    ? yearEntries(entries, currentYear) : [], [entries, currentYear])
+  const dates = useMemo(() => !validYear ? [] : year === currentYear ? currentYearDates : yearEntries(entries, year),
     [entries, validYear, year, currentYear, currentYearDates])
   const upcoming = useMemo(() => {
     const remainingThisYear = currentYearDates.filter(({ date }) => date >= today)
     const candidate = remainingThisYear.length ? remainingThisYear
-      : currentYear >= 1901 && currentYear < 2100 ? worshipEntries(entries, currentYear + 1) : []
+      : currentYear >= 1901 && currentYear < 2100 ? yearEntries(entries, currentYear + 1) : []
     return candidate.filter(({ date }) => date === candidate[0]?.date)
   }, [entries, currentYear, currentYearDates, today])
   const nextDate = upcoming[0]?.date
@@ -82,16 +85,17 @@ export default function HostedCalendar() {
                   <time className="font-medium tabular-nums" dateTime={date}>{date}</time>
                   <span className="text-sm text-muted-foreground">{lunarLabel(date)}</span>
                 </div>
-                {rule.notes && <p className="text-sm wrap-anywhere">{rule.notes}</p>}
+                {rule.notes && <p className="text-sm wrap-anywhere">{isCloudflarePortal ? <DriveText text={rule.notes} /> : rule.notes}</p>}
+                {isCloudflarePortal && <CalendarDownload title={rule.title} start={date} />}
               </li>
             ))}
           </ul>
         )
       )}
       {(isAdmin || (rules.isSuccess && entries.length > 0)) && (
-        <section aria-label="拜拜規則與照片" className="mt-8 space-y-4 border-t border-border pt-5">
+        <section aria-label={rulesHeading} className="mt-8 space-y-4 border-t border-border pt-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">拜拜規則與照片</h2>
+            <h2 className="text-lg font-semibold">{rulesHeading}</h2>
             {isAdmin && <Button type="button" className="min-h-11" onClick={() => setEditor('new')}>新增規則</Button>}
           </div>
           {isAdmin && editor && <WorshipEditor key={editor === 'new' ? 'new' : editor.id}

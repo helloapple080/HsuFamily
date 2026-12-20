@@ -16,23 +16,26 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 22
+          check-latest: true
 
       - name: Enable pnpm
         run: corepack enable pnpm
 
+      - name: Audit production and development dependencies
+        working-directory: frontend
+        run: pnpm audit:all
+
       - name: Install dependencies
         working-directory: frontend
         run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Audit production dependencies
-        working-directory: frontend
-        run: pnpm audit:prod
 
       - name: Lint
         working-directory: frontend
@@ -66,14 +69,19 @@ jobs:
   supply-chain:
     name: Supply Chain
     runs-on: ubuntu-26.04
+    env:
+      TRIVY_INCLUDE_DEV_DEPS: 'true'
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
 
       - name: Scan repository
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: v0.77.0
           scan-type: fs
           scan-ref: .
           severity: HIGH,CRITICAL
@@ -83,6 +91,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: v0.77.0
           scan-type: fs
           scan-ref: .
           format: cyclonedx

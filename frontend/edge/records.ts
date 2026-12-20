@@ -12,7 +12,7 @@ const uuid = z.uuid()
 const columns = 'id, version, payload, created_by, created_at, updated_at'
 const listLimit = 500
 const eventResponseLimit = 1_000
-const bodySchemas = { members: memberInput, itineraries: itineraryInput, worship: worshipInput, events: eventInput }
+export const bodySchemas = { members: memberInput, itineraries: itineraryInput, worship: worshipInput, events: eventInput }
 const bodyErrors = {
   members: '請檢查名稱、日期與欄位長度',
   itineraries: '請檢查名稱、日期與欄位長度',
@@ -143,12 +143,18 @@ async function listEvents(request: Request, db: D1Database) {
 async function listRecords(request: Request, area: RecordArea, user: UserInfo, db: D1Database) {
   if (area === 'itineraries') return listItineraries(request, db)
   if (area === 'events') return listEvents(request, db)
-  if (!checkedParams(request, [])) return portalResponse(400, '查詢條件不正確')
-  const query = area === 'members'
-    ? `WHERE kind = 'members'${user.role === 'Admin' ? '' : ' AND active = 1'} ORDER BY member_position, id`
-    : "WHERE kind = 'worship' ORDER BY created_at, id"
-  const { results } = await db.prepare(`SELECT ${columns} FROM portal_records ${query} LIMIT ?`).bind(listLimit).all()
-  return portalResponse(200, '查詢成功', results.map((row) => readRecord(area, row)))
+  const params = checkedParams(request, ['after'])
+  const after = params?.get('after')
+  if (!params || (after != null && !uuid.safeParse(after).success)) return portalResponse(400, '查詢條件不正確')
+  const sort = area === 'members' ? 'member_position' : 'created_at'
+  const active = area === 'members' && user.role !== 'Admin' ? ' AND active = 1' : ''
+  const cursor = after ? `AND (${sort}, id) > (SELECT ${sort}, id FROM portal_records WHERE kind = ?${active} AND id = ?)` : ''
+  const { results } = await db.prepare(`SELECT ${columns} FROM portal_records WHERE kind = ?${active}
+    ${cursor} ORDER BY ${sort}, id LIMIT ?`).bind(area, ...(after ? [area, after] : []), listLimit + 1).all()
+  const rows = results.slice(0, listLimit).map((row) => readRecord(area, row))
+  const response = portalResponse(200, '查詢成功', rows)
+  if (results.length > listLimit) response.headers.set('Portal-Next-Record', rows[listLimit - 1].id)
+  return response
 }
 
 function photosPreventDeletion(error: unknown): boolean {
@@ -177,10 +183,10 @@ export async function handleRecords(
   if (id && !uuid.safeParse(id).success) return portalResponse(400, '資料識別碼不正確')
   if (method === 'GET') {
     if (!id) return listRecords(request, area, user, db)
-    if (area !== 'events') return portalResponse(405, '不支援的操作')
+    if (area !== 'events' && area !== 'itineraries') return portalResponse(405, '不支援的操作')
     if (!checkedParams(request, [])) return portalResponse(400, '查詢條件不正確')
-    const row = await db.prepare(`SELECT ${columns} FROM portal_records WHERE kind = 'events' AND id = ?`).bind(id).first()
-    return row ? portalResponse(200, '查詢成功', readEvent(row)) : portalResponse(404, '找不到活動')
+    const row = await db.prepare(`SELECT ${columns} FROM portal_records WHERE kind = ? AND id = ?`).bind(area, id).first()
+    return row ? portalResponse(200, '查詢成功', readRecord(area, row)) : portalResponse(404, '找不到資料')
   }
 
   if (id && method === 'DELETE') {

@@ -1,12 +1,11 @@
 import { useSyncExternalStore, type ComponentProps } from 'react'
 
-const routePaths = ['/calendar', '/members', '/itineraries', '/household'] as const
+const routePaths = ['/', '/calendar', '/members', '/itineraries', '/household'] as const
 type RoutePath = (typeof routePaths)[number]
 const navigationEvent = 'portal:navigate'
 
 export function getPortalRoute(pathname: string): RoutePath | undefined {
   const normalized = pathname.replace(/\/+$/, '') || '/'
-  if (normalized === '/') return '/calendar'
   return routePaths.find((path) => path === normalized)
 }
 
@@ -28,7 +27,10 @@ export function usePathname() {
 }
 
 function navigate(href: string, replace = false) {
-  if (href === getPathname()) return
+  if (href === getPathname() && !window.location.hash && !window.location.search) {
+    window.scrollTo(0, 0)
+    return
+  }
   window.history[replace ? 'replaceState' : 'pushState'](null, '', href)
   window.dispatchEvent(new Event(navigationEvent))
   document.getElementById('main-content')?.focus({ preventScroll: true })

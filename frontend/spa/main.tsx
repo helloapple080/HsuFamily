@@ -10,11 +10,6 @@ import './theme'
 
 const Portal = lazy(() => import('./portal'))
 
-if (window.location.pathname === '/') {
-  const { search, hash } = window.location
-  window.history.replaceState(null, '', `/calendar${search}${hash}`)
-}
-
 createRoot(document.getElementById('root')!).render(
   <SessionGate>{(logout) => (
     <Suspense fallback={<Loading />}><Portal onLogout={logout} /></Suspense>

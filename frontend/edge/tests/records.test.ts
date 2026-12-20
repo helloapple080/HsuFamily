@@ -7,6 +7,7 @@ import { z } from 'zod'
 import type { ApiResponse } from '@/types/api'
 import type { UserInfo } from '@/types/auth'
 import { handleRecords, type RecordArea } from '../records'
+import { createPortal } from '../router'
 
 const migration = new URL('../migrations/0001_portal.sql', import.meta.url)
 const photoMigration = new URL('../migrations/0002_photos.sql', import.meta.url)
@@ -101,6 +102,83 @@ describe('D1 初始資料表', () => {
 })
 
 describe('D1 家族資料 API', () => {
+  async function directory(path: string, input: object, user = reader, source = 'https://portal.example.test') {
+    const route = createPortal({
+      verify: async () => ({ email: user.email, subject: user.id }), readUser: async () => user,
+      photos: async () => new Response(null, { status: 503 }), records: handleRecords,
+    })
+    return route(new Request('https://portal.example.test/api/hosted/' + path, {
+      method: 'POST', body: JSON.stringify(input), headers: { Origin: source, 'Content-Type': 'application/json' },
+    }), { DB: sqliteBinding(), PORTAL_ORIGIN: 'https://portal.example.test', ACCESS_AUDIENCE: 'a'.repeat(64),
+      ACCESS_ISSUER: 'https://test.cloudflareaccess.com' })
+  }
+
+  function migrateNotes() {
+    migrate()
+    for (const file of ['0003_household_notes', '0004_household_dates', '0005_household_maintenance']) {
+      db.exec(readFileSync(new URL('../migrations/' + file + '.sql', import.meta.url), 'utf8'))
+    }
+    db.prepare(`INSERT INTO portal_household_notes (id, category, title, location, details, created_by, completion_history)
+      VALUES (?,?,?,?,?,?,?)`).run(admin.id, 'water', '濾芯', '2樓', '共用搜尋字樣', admin.id, '["2026-12-01"]')
+  }
+
+  it('同源家人可以搜尋但不看見隱藏成員、備忘內文或授權資料', async () => {
+    migrateNotes()
+    await call('members', '', { method: 'POST', body: { ...member, isActive: false, name: '共用搜尋字樣' } })
+    await call('itineraries', '', { method: 'POST', body: { ...itinerary, description: '共用搜尋字樣' } })
+    const query = { term: '共用搜尋' }
+    expect((await directory('search', query, reader, 'https://other.test')).status).toBe(403)
+    expect((await directory('search', { term: ' ' })).status).toBe(400)
+    const res = await directory('search', query)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('cache-control')).toContain('no-store')
+    const result = await res.text()
+    expect(result).toContain('濾芯')
+    expect(result).toContain('臺北')
+    expect(result).not.toContain('共用搜尋字樣')
+    expect(result).not.toContain(admin.email)
+    expect(await (await directory('search', query, admin)).text()).toContain('共用搜尋字樣')
+  })
+
+  it('匯出須為同源管理員，包含跨頁紀錄及保養歷史，排除帳號與建立者欄位', async () => {
+    migrateNotes()
+    expect((await directory('export', {})).status).toBe(403)
+    expect((await directory('export', {}, admin, 'https://other.test')).status).toBe(403)
+    for (let i = 0; i < 26; i++) await call('itineraries', '', { method: 'POST', body: itinerary })
+    const first = await directory('export', { area: 'records' }, admin)
+    expect(first.status).toBe(200)
+    const page = z.object({ data: z.object({ items: z.array(z.object({ id: z.uuid() })), after: z.uuid().nullable() }) })
+    const { data } = page.parse(await first.json())
+    expect(data.after).toBeTruthy()
+    const next = await directory('export', { area: 'records', after: data.after }, admin)
+    const second = page.parse(await next.json()).data
+    expect(second.after).toBeNull()
+    expect(new Set([...data.items, ...second.items].map(row => row.id)).size).toBe(26)
+    const notes = await (await directory('export', { area: 'household' }, admin)).text()
+    expect(notes).toContain('2026-12-01')
+    expect(notes).not.toMatch(/created_by|createdBy|access_subject|@example/)
+    expect((await directory('export', { area: 'portal_access' }, admin)).status).toBe(400)
+  })
+
+  it('點月曆行程直達該筆，不能跨類別取得未顯示的成員', async () => {
+    migrate()
+    const trip = (await call('itineraries', '', { method: 'POST', body: itinerary })).data
+    const hidden = (await call('members', '', { method: 'POST', body: { ...member, isActive: false } })).data
+    expect((await call('itineraries', '/' + fixtureRow.parse(trip).id, { user: reader })).data).toEqual(trip)
+    expect((await call('itineraries', '/' + fixtureRow.parse(hidden).id, { user: reader })).response.status).toBe(404)
+  })
+
+  it('拜拜和家庭成員的下一頁按原排序接續，不因同名或相同排序漏列', async () => {
+    migrate()
+    for (const area of ['members', 'worship'] as const) {
+      for (let i = 0; i < 2; i++) await call(area, '', { method: 'POST', body: area === 'members' ? member : worship })
+      const all = fixtureRow.array().parse((await call(area)).data)
+      const page = await call(area, '/?after=' + all[0].id)
+      expect(page.data).toEqual([all[1]])
+      expect((await call(area, '/?after=bad')).response.status).toBe(400)
+    }
+  })
+
   it('以包含首尾的重疊日期及關鍵字找出跨年行程，支援分頁', async () => {
     migrate()
     const before = await call('itineraries', '', { method: 'POST', body: { ...itinerary, title: '旅行跨年', date: '2026-12-30', endDate: '2027-01-03' } })

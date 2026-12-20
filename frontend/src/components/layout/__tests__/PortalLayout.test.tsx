@@ -41,6 +41,7 @@ describe('PortalLayout', () => {
     const nav = within(screen.getByRole('navigation', { name: '手機主要導覽' }))
     expect(nav.getByRole('link', { name: '行事曆' })).toHaveAttribute('aria-current', 'page')
     expect(nav.getByRole('link', { name: '家用備忘' })).toHaveAttribute('href', '/household')
-    expect(nav.getAllByRole('link')).toHaveLength(4)
+    expect(nav.getByRole('link', { name: '首頁' })).toHaveAttribute('href', '/')
+    expect(nav.getAllByRole('link')).toHaveLength(5)
   })
 })

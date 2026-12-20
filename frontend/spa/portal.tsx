@@ -8,6 +8,7 @@ import Loading from '@/app/(portal)/loading'
 import Link, { getPortalRoute, usePathname } from './navigation'
 
 const routeComponents = {
+  '/': lazy(() => import('./home')),
   '/calendar': lazy(() => import('@/app/(portal)/calendar/page')),
   '/members': lazy(() => import('@/app/(portal)/members/page')),
   '/itineraries': lazy(() => import('@/app/(portal)/itineraries/page')),

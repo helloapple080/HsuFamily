@@ -1,20 +1,23 @@
 'use client'
 
-import { Pencil, Plus, Trash2, Users } from 'lucide-react'
+import { ArrowLeft, Pencil, Plus, Trash2, Users } from 'lucide-react'
 import AdminOnly from '@/components/common/AdminOnly'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
 import { MemberDialog } from '@/components/features/members/MemberDialog'
+import { showAllRecords, useRecordLink } from '@/components/features/members/useRecordLink'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useDeleteMember, useMembers } from '@/hooks/useMembers'
-import { isHostedMode } from '@/lib/hosted/mode'
+import { isCloudflarePortal, isHostedMode } from '@/lib/hosted/mode'
 import PrivatePhotos from '@/components/features/media/PrivatePhotos'
 
 export default function MembersPage() {
-  const { data: members = [], isLoading, isError, refetch } = useMembers()
+  const selectedId = useRecordLink()
+  const { data: allMembers = [], isLoading, isError, refetch } = useMembers()
+  const members = selectedId ? allMembers.filter((member) => member.id === selectedId) : allMembers
   const deleteMutation = useDeleteMember()
 
   return (
@@ -25,16 +28,18 @@ export default function MembersPage() {
             <Users aria-hidden="true" className="size-6" />
             家庭成員
           </h1>
-          <p className="mt-1 text-sm text-[var(--muted-foreground)]">家庭成員資料管理 — 包含農曆生日</p>
+          {!selectedId && <p className="mt-1 text-sm text-muted-foreground">查看家人的稱謂、介紹與國農曆生日。</p>}
         </div>
-        <AdminOnly>
+        {selectedId ? <Button variant="outline" className="h-11" onClick={showAllRecords}>
+          <ArrowLeft aria-hidden="true" />返回全部成員
+        </Button> : <AdminOnly>
           <MemberDialog>
             <Button className="h-11 gap-2 glass-button">
               <Plus aria-hidden="true" />
               新增成員
             </Button>
           </MemberDialog>
-        </AdminOnly>
+        </AdminOnly>}
       </header>
 
       {isLoading ? (
@@ -42,11 +47,11 @@ export default function MembersPage() {
           {[1, 2, 3, 4].map((key) => <Skeleton key={key} className="h-64 w-full rounded-xl" />)}
         </div>
       ) : isError ? (
-        <p role="alert">無法載入家人資料。<Button variant="ghost" onClick={() => void refetch()}>重試</Button></p>
+        <p role="alert">無法載入家人資料。<Button variant="ghost" className="h-11" onClick={() => void refetch()}>重試</Button></p>
       ) : members.length === 0 ? (
-        <p className="text-sm text-muted-foreground">尚未建立家庭成員資料。</p>
+        <p role="status" className="text-sm text-muted-foreground">{selectedId ? '找不到這位成員，可能已隱藏或移除。' : '尚未建立家庭成員資料。'}</p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className={selectedId ? 'max-w-xl' : 'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4'}>
           {members.map((member) => (
             <article key={member.id} className="min-w-0">
               <Card className="glass-panel flex h-full w-full flex-col overflow-hidden border-0 text-left">
@@ -65,9 +70,12 @@ export default function MembersPage() {
                           </Button>
                         }
                         title={`刪除成員 ${member.name}？`}
-                        description={isHostedMode ? '如有頭像，請先從頭像區移除。刪除成員後無法復原。' : '成員資料刪除後無法復原，請確認後再繼續。'}
+                        description={isHostedMode && !isCloudflarePortal ? '如有頭像，請先從頭像區移除。刪除成員後無法復原。' : '成員資料刪除後無法復原，請確認後再繼續。'}
                         recordVersion={member.version}
-                        onConfirm={async (version) => { await deleteMutation.mutateAsync({ id: member.id, version }) }}
+                        onConfirm={async (version) => {
+                          await deleteMutation.mutateAsync({ id: member.id, version })
+                          if (selectedId) showAllRecords()
+                        }}
                       />
                     </div>
                   </AdminOnly>
@@ -80,16 +88,16 @@ export default function MembersPage() {
                 <CardHeader className="pb-2 pt-10">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <CardTitle className="truncate text-lg">{member.name}</CardTitle>
-                      <p className="truncate text-sm text-[var(--muted-foreground)]">{member.title}</p>
+                      <CardTitle className="wrap-anywhere text-lg">{member.name}</CardTitle>
+                      <p className="wrap-anywhere text-sm text-muted-foreground">{member.title}</p>
                     </div>
                     {isHostedMode && !member.isActive
                       ? <Badge variant="outline" className="shrink-0 text-xs">已隱藏</Badge>
-                      : member.bloodType && <Badge variant="secondary" className="shrink-0 text-xs">{member.bloodType}型</Badge>}
+                      : member.bloodType && <Badge variant="secondary" className="h-auto max-w-1/2 wrap-anywhere whitespace-normal text-xs">{member.bloodType}型</Badge>}
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-3 pb-5">
-                  <p className="line-clamp-3 break-words text-sm text-[var(--muted-foreground)]">{member.bio || '尚未留下個人介紹'}</p>
+                  <p className="whitespace-pre-wrap wrap-anywhere text-sm text-muted-foreground">{member.bio || '尚未留下個人介紹'}</p>
                   <p className="flex items-center gap-2 text-xs text-[var(--muted-foreground)]"><span>國曆生日</span><span>{member.birthday ? member.birthday.split('T')[0] : '--'}</span></p>
                   <p className="flex items-center gap-2 text-xs text-[var(--lunar)]"><span>農曆生日</span><span>{member.lunarBirthday?.displayText || '--'}</span></p>
                   {isHostedMode && <PrivatePhotos kind="members" id={member.id} title={member.name} />}

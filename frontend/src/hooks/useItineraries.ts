@@ -11,6 +11,7 @@ import { demoItineraries } from '@/lib/demo/fixtures'
 import { rejectDemoWrite } from '@/lib/demo/actions'
 import { isVersionConflict, versionConflictMessage, versionHeaders, type RecordVersion } from '@/lib/recordVersion'
 import { agendaKey } from '@/lib/hosted/agenda-contract'
+import { isCloudflarePortal } from '@/lib/hosted/mode'
 
 interface ItineraryPageParam {
   cursorDate?: string
@@ -22,9 +23,11 @@ export interface ItineraryDates {
   to?: string
 }
 
-export function useItineraries(query?: string, { from, to }: ItineraryDates = {}) {
+export function useItineraries(query?: string, { from, to }: ItineraryDates = {}, recordId?: string) {
+  const keyword = query?.trim()
+  const pageSize = !isCloudflarePortal && keyword && !from && !to ? 50 : 20
   return useInfiniteQuery({
-    queryKey: ['itineraries', query, from, to],
+    queryKey: recordId ? ['itineraries', 'record', recordId] : ['itineraries', keyword, from, to],
     queryFn: async ({ pageParam, signal }) => {
       if (isDemoMode) {
         const keyword = query?.trim().toLocaleLowerCase('zh-TW')
@@ -32,12 +35,16 @@ export function useItineraries(query?: string, { from, to }: ItineraryDates = {}
           .filter(Boolean)
           .some((value) => value?.toLocaleLowerCase('zh-TW').includes(keyword)))
       }
+      if (isCloudflarePortal && recordId) {
+        const res = await api.get<ApiResponse<Itinerary>>(`/api/hosted/itineraries/${recordId}`, { signal })
+        if (!res.data.success || res.data.data?.id !== recordId) throw new Error('找不到指定行程')
+        return [res.data.data]
+      }
       const { cursorDate, cursorId } = pageParam
-      const keyword = query?.trim()
       if (keyword) {
         const res = await api.get<ApiResponse<Itinerary[]>>('/api/hosted/itineraries/search', {
           signal,
-          params: { keyword, from, to, cursorDate, cursorId, limit: from || to ? 20 : 50 },
+          params: { keyword, from, to, cursorDate, cursorId, limit: pageSize },
         })
         if (!res.data.success) throw new Error(res.data.message)
         return res.data.data ?? []
@@ -51,7 +58,7 @@ export function useItineraries(query?: string, { from, to }: ItineraryDates = {}
           to,
           cursorDate,
           cursorId,
-          pageSize: 20,
+          pageSize,
         },
       })
       if (!res.data.success) throw new Error(res.data.message)
@@ -59,8 +66,8 @@ export function useItineraries(query?: string, { from, to }: ItineraryDates = {}
     },
     initialPageParam: {} as ItineraryPageParam,
     getNextPageParam: (lastPage) => {
-      if (query?.trim() && !from && !to) return undefined
-      if (lastPage.length < 20) return undefined
+      if (isDemoMode || recordId || lastPage.length < pageSize) return undefined
+      if (!isCloudflarePortal && keyword && !from && !to) return undefined
       const lastItem = lastPage[lastPage.length - 1]
       return {
         cursorDate: lastItem.date,
@@ -85,7 +92,9 @@ export function useCreateItinerary() {
       queryClient.invalidateQueries({ queryKey: ['itineraries'] })
       queryClient.invalidateQueries({ queryKey: agendaKey })
     },
-    onError: (err: Error) => toast.error('新增失敗', { description: err.message }),
+    onError: (err: Error) => {
+      if (!isCloudflarePortal) toast.error('新增失敗', { description: err.message })
+    },
   })
 }
 
@@ -104,7 +113,7 @@ export function useUpdateItinerary() {
       queryClient.invalidateQueries({ queryKey: agendaKey })
     },
     onError: (err: Error) => {
-      if (!isVersionConflict(err)) toast.error('更新失敗', { description: err.message })
+      if (!isCloudflarePortal && !isVersionConflict(err)) toast.error('更新失敗', { description: err.message })
     },
   })
 }

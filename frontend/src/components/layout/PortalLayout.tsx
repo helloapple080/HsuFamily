@@ -29,7 +29,13 @@ const navItems = [
   { href: '/members', label: '家庭成員', icon: Users, description: '成員資料管理' },
   { href: '/itineraries', label: '歷年行程', icon: MapPinned, description: '行程紀錄查詢' },
 ]
-const accessNavItems = [...navItems, { href: '/household', label: '家用備忘', icon: NotebookText, description: '設備位置與店務資訊' }]
+const accessNavItems = [
+  { href: '/', label: '首頁', icon: House, description: '今天與近期提醒' },
+  navItems[0], navItems[2],
+  { href: '/household', label: '家用備忘', icon: NotebookText, description: '設備、保養與店務' },
+  navItems[1],
+]
+const shortNames: Record<string, string> = { '/calendar': '月曆', '/itineraries': '行程', '/household': '備忘', '/members': '成員' }
 
 interface PortalLayoutProps {
   children: React.ReactNode
@@ -85,7 +91,7 @@ export default function PortalLayout({ children, onAccessLogout }: PortalLayoutP
   const navigation = (
     <nav className="flex-1 space-y-1 p-3" aria-label="主要導覽">
       {items.map((item) => {
-        const isActive = pathname.startsWith(item.href)
+        const isActive = pathname === item.href || pathname === item.href + '/'
         const Icon = item.icon
         return (
           <Link
@@ -153,7 +159,7 @@ export default function PortalLayout({ children, onAccessLogout }: PortalLayoutP
       </aside>
 
       <header className="fixed inset-x-0 top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center justify-between border-b border-border bg-card pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] pt-[env(safe-area-inset-top)] md:hidden">
-        <Link href="/calendar" className="flex min-h-11 items-center gap-2 font-bold">
+        <Link href={onAccessLogout ? '/' : '/calendar'} className="flex min-h-11 items-center gap-2 font-bold">
           <House aria-hidden="true" className="size-5" />
           許氏入口網
         </Link>
@@ -187,10 +193,11 @@ export default function PortalLayout({ children, onAccessLogout }: PortalLayoutP
 
       <nav data-portal-mobile-nav aria-label="手機主要導覽" className="fixed inset-x-0 bottom-0 z-30 grid auto-cols-fr grid-flow-col gap-1 border-t border-border bg-card pr-[max(0.375rem,env(safe-area-inset-right))] pb-[calc(0.375rem+env(safe-area-inset-bottom))] pl-[max(0.375rem,env(safe-area-inset-left))] pt-1.5 md:hidden">
         {items.map(({ href, label, icon: Icon }) => <Link key={href} href={href}
-          aria-current={pathname === href || pathname === `${href}/` || (pathname === '/' && href === '/calendar') ? 'page' : undefined}
+          aria-label={label}
+          aria-current={pathname === href || pathname === `${href}/` ? 'page' : undefined}
           className="flex min-h-12 min-w-0 touch-manipulation flex-col items-center justify-center gap-0.5 rounded-lg px-0.5 text-center text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-primary aria-[current=page]:font-semibold aria-[current=page]:text-primary-foreground">
           <Icon aria-hidden="true" className="size-5 shrink-0" />
-          <span>{label}</span>
+          <span className="text-sm font-medium">{onAccessLogout ? shortNames[href] ?? label : label}</span>
         </Link>)}
       </nav>
     </div>

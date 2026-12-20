@@ -6,7 +6,17 @@ const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 
 export default defineConfig({
   root: local('./spa/'),
-  plugins: [react()],
+  plugins: [react(), {
+    name: 'family-icons',
+    apply: 'build',
+    async generateBundle() {
+      const { default: sharp } = await import('sharp')
+      for (const size of [192, 512]) {
+        const source = await sharp(local('./spa/public/family.svg')).resize(size).png().toBuffer()
+        this.emitFile({ type: 'asset', fileName: 'family-' + size + '.png', source })
+      }
+    },
+  }],
   define: { 'process.env.NEXT_PUBLIC_PORTAL_RUNTIME': JSON.stringify('cloudflare') },
   css: { postcss: local('./') },
   resolve: {

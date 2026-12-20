@@ -20,6 +20,7 @@ const householdPath = '/api/hosted/household'
 const note = { category: 'water', title: '演練開關', location: '三樓', details: '只供自動測試' }
 
 let platform: PlatformProxy<{ DB: D1Database }> | undefined
+let migratedNote: unknown
 let publicJwk: JWK
 const identities = {
   admin: { id: '4b2d883e-6a6e-48fc-a4da-7119fb2bfdba', email: 'admin@example.test', role: 'Admin' },
@@ -43,13 +44,21 @@ beforeAll(async () => {
     envFiles: [],
   })
   const db = database()
-  for (const migration of ['0001_portal.sql', '0002_photos.sql', '0003_household_notes.sql', '0004_household_dates.sql']) {
+  async function migrate(migration: string) {
     const sql = await readFile(new URL(`../migrations/${migration}`, import.meta.url), 'utf8')
     await db.batch(unstable_splitSqlQuery(sql).map((statement) => db.prepare(statement)))
+  }
+  for (const migration of ['0001_portal.sql', '0002_photos.sql', '0003_household_notes.sql', '0004_household_dates.sql']) {
+    await migrate(migration)
   }
   for (const { id, email, role } of [identities.admin, identities.reader, identities.revoked]) {
     await db.prepare('INSERT INTO portal_access (id, email, role) VALUES (?, ?, ?)').bind(id, email, role).run()
   }
+  await db.prepare(`INSERT INTO portal_household_notes (id, category, title, location, details, created_by, completed_on, due_on, version)
+    VALUES (?, ?, ?, ?, ?, ?, '2024-02-29', '2025-02-28', 7)`)
+    .bind(recordId, note.category, note.title, note.location, note.details, identities.admin.id).run()
+  await migrate('0005_household_maintenance.sql')
+  migratedNote = await db.prepare('DELETE FROM portal_household_notes WHERE id = ? RETURNING *').bind(recordId).first()
   await db.prepare("INSERT INTO portal_records (id, kind, payload, created_by) VALUES (?, 'worship', ?, ?)")
     .bind(recordId, JSON.stringify(worship), identities.admin.id).run()
 
@@ -74,12 +83,13 @@ beforeEach(() => {
 
 afterAll(async () => { await platform?.dispose() })
 
-function call(identity: Identity, path: string, method = 'GET', from = origin, input: object = { ...worship, title: '不該寫入的假資料' }, match: string | null = '"1"', withDates = false) {
+function call(identity: Identity, path: string, method = 'GET', from = origin, input: object = { ...worship, title: '不該寫入的假資料' }, match: string | null = '"1"', withDates: boolean | 'maintenance' = false) {
   const token = tokens.get(identity)
   if (!token) throw new Error('未建立合成測試權杖')
   const headers = new Headers({ 'Cf-Access-Jwt-Assertion': token, Origin: from })
   if (match) headers.set('If-Match', match)
   if (withDates) headers.set('Portal-Household-Dates', '1')
+  if (withDates === 'maintenance') headers.set('Portal-Household-Maintenance', '1')
   const body = method === 'POST' || method === 'PUT' ? JSON.stringify(input) : undefined
   if (body) headers.set('Content-Type', 'application/json')
   return worker.fetch(new Request(`${origin}${path}`, { method, headers, body }), {
@@ -95,6 +105,12 @@ async function expectOriginalRecord(identity: Identity) {
 }
 
 describe('Cloudflare 私人 API 權限整合演練', () => {
+  it('既有備忘升級後仍保留內容、原版本及閏日，未設定的週期不憑空新增處理紀錄', () => {
+    expect(migratedNote).toMatchObject({
+      ...note, id: recordId, version: 7, completed_on: '2024-02-29', due_on: '2025-02-28',
+      repeat_months: null, completion_history: '[]',
+    })
+  })
   it('月曆摘要只提供核准家人，選出跨日行程和有日期的備忘，不回傳全文', async () => {
     const path = '/api/hosted/agenda?start=2027-01-01&end=2027-01-31'
     const env = { DB: database(), ACCESS_ISSUER: issuer, ACCESS_AUDIENCE: audience, PORTAL_ORIGIN: origin }
@@ -240,5 +256,47 @@ describe('Cloudflare 私人 API 權限整合演練', () => {
     expect(cleared.status).toBe(200)
     expect(await cleared.json()).toMatchObject({ data: { completedOn: null, dueOn: null, version: 3 } })
     expect((await call('admin', path, 'DELETE', origin, note, '"3"')).status).toBe(200)
+  })
+
+  it('只有同源管理員可確認台北今天完成，兩次同版請求只推進一次，舊版編輯不覆蓋歷史', async () => {
+    const dates = { completedOn: '2001-01-01', dueOn: '2001-04-01' }
+    const input = { ...note, ...dates, repeatMonths: 3 }
+    const created = await call('admin', householdPath, 'POST', origin, input, null, 'maintenance')
+    expect(created.status).toBe(201)
+    expect(created.headers.get('portal-household-maintenance')).toBe('1')
+    const { data: { id } } = z.object({ data: z.object({ id: z.uuid() }) }).parse(await created.json())
+    const path = `${householdPath}/${id}`
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(new Date())
+    const complete = { action: 'complete', completedOn: today }
+    try {
+      expect((await call('reader', path, 'POST', origin, complete)).status).toBe(403)
+      expect((await call('admin', path, 'POST', 'https://other.example.test', complete)).status).toBe(403)
+      expect((await call('admin', path, 'POST', origin, complete, null)).status).toBe(428)
+      for (const bad of [{ ...complete, completedOn: '2000-01-01' }, { ...complete, completionHistory: [] }]) {
+        expect((await call('admin', path, 'POST', origin, bad, '"1"', 'maintenance')).status).toBe(400)
+      }
+      const requests = await Promise.all([1, 2].map(() => call('admin', path, 'POST', origin, complete, '"1"', 'maintenance')))
+      expect(requests.map(({ status }) => status).sort()).toEqual([200, 409])
+      expect(await requests.find(({ status }) => status === 409)?.json()).toMatchObject({ errors: ['VERSION_CONFLICT'] })
+      const result = await requests.find(({ status }) => status === 200)?.json()
+      const history = { completedOn: today, repeatMonths: 3, completionHistory: ['2001-01-01', today] }
+      expect(result).toMatchObject({ data: { ...history, version: 2 } })
+      const { data: { dueOn } } = z.object({ data: z.object({ dueOn: z.iso.date() }) }).parse(result)
+      expect(dueOn > today).toBe(true)
+      expect((await call('admin', path, 'POST', origin, complete, '"2"', 'maintenance')).status).toBe(409)
+      const legacy = await call('admin', path, 'PUT', origin, { ...note, completedOn: today, dueOn }, '"2"', true)
+      expect(await legacy.json()).toMatchObject({ data: { version: 3, dueOn } })
+      const oldList = await call('reader', householdPath, 'GET', origin, {}, null, true)
+      expect(await oldList.json()).toEqual(expect.objectContaining({ data: [
+        { ...note, id, version: 3, completedOn: today, dueOn, updatedAt: expect.any(String) },
+      ] }))
+      const list = await call('reader', householdPath, 'GET', origin, {}, null, 'maintenance')
+      expect(await list.json()).toMatchObject({ data: [{ ...history, id, version: 3, dueOn }] })
+      expect((await call('admin', path, 'PUT', origin, { ...input, completionHistory: [] }, '"3"')).status).toBe(400)
+      expect((await call('admin', path, 'DELETE', origin, {}, '"3"')).status).toBe(409)
+      expect((await call('admin', path, 'DELETE', origin, {}, '"3"', 'maintenance')).status).toBe(200)
+    } finally {
+      await database().prepare('DELETE FROM portal_household_notes WHERE id = ?').bind(id).run()
+    }
   })
 })

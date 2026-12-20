@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { Member, UpsertMemberRequest } from '@/types/member'
+import { getRecordPages } from '@/lib/hosted/record-pages'
 import type { ApiResponse } from '@/types/api'
 import api from '@/lib/api'
 import { toast } from 'sonner'
@@ -16,9 +17,7 @@ export function useMembers() {
     queryKey: ['members'],
     queryFn: async ({ signal }) => {
       if (isDemoMode) return [...demoMembers]
-      const res = await api.get<ApiResponse<Member[]>>('/api/hosted/members', { signal })
-      if (!res.data.success) throw new Error(res.data.message)
-      return res.data.data ?? []
+      return getRecordPages<Member>('members', signal)
     },
   })
 }

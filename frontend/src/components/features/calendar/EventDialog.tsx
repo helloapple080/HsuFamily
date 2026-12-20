@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -18,6 +18,8 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { useCalendarEvent, useCreateEvent, useUpdateEvent } from '@/hooks/useCalendarEvents'
 import { solarToLunar } from '@/lib/lunar'
+import { eventDates } from '@/lib/hosted/family-dates'
+import { isCloudflarePortal } from '@/lib/hosted/mode'
 import { isVersionConflict, versionConflictMessage } from '@/lib/recordVersion'
 import type { CalendarEvent, RecurrenceRule, UpsertEventRequest } from '@/types/event'
 
@@ -58,18 +60,19 @@ type EventFormValues = z.infer<typeof eventSchema>
 interface EventDialogProps {
   event?: CalendarEvent
   children: React.ReactElement
-  defaultDate?: Date
+  defaultDate?: Date | string
 }
 
 interface EventFormProps {
   event?: CalendarEvent
-  defaultDate?: Date
+  defaultDate?: Date | string
   isPending: boolean
   onCancel: () => void
   onSave: (payload: UpsertEventRequest, original?: CalendarEvent) => Promise<void>
 }
 
-function formatLocalDateInput(date: Date): string {
+function formatLocalDateInput(date: Date | string): string {
+  if (typeof date === 'string') return date
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const day = String(date.getDate()).padStart(2, '0')
@@ -104,6 +107,11 @@ function mapStartDate(value: string, event?: CalendarEvent): Date {
   if (!event || event.isAllDay) return new Date(Date.UTC(year, month - 1, day))
 
   const sourceStart = new Date(event.startDate)
+  if (isCloudflarePortal) {
+    // 沿用原活動的時間，只平移管理員所選的日數；臺北凌晨可能仍是前一個 UTC 日。
+    const shift = Date.parse(value) - Date.parse(eventDates(event).start)
+    return new Date(sourceStart.getTime() + shift)
+  }
   return new Date(Date.UTC(
     year,
     month - 1,
@@ -144,7 +152,8 @@ function EventForm({ event: currentEvent, defaultDate, isPending, onCancel, onSa
     defaultValues: {
       title: event?.title || '',
       eventType: event?.eventType || 'General',
-      startDate: event?.startDate ? event.startDate.split('T')[0] : (defaultDate ? formatLocalDateInput(defaultDate) : ''),
+      startDate: event ? (isCloudflarePortal ? eventDates(event).start : event.startDate.split('T')[0])
+        : (defaultDate ? formatLocalDateInput(defaultDate) : ''),
       isLunarDate: event?.isLunarDate || false,
       description: event?.description || '',
       recurrenceType: event?.recurrenceRule?.type === 'LunarYearly' || event?.recurrenceRule?.type === 'LunarMonthly'
@@ -301,6 +310,7 @@ function EventForm({ event: currentEvent, defaultDate, isPending, onCancel, onSa
 }
 
 export function EventDialog({ event, children, defaultDate }: EventDialogProps) {
+  const heading = useRef<HTMLHeadingElement>(null)
   const [open, setOpen] = useState(false)
   const createMutation = useCreateEvent()
   const updateMutation = useUpdateEvent()
@@ -320,9 +330,9 @@ export function EventDialog({ event, children, defaultDate }: EventDialogProps) 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!isPending) setOpen(nextOpen) }}>
       <DialogTrigger render={children} />
-      <DialogContent className="max-h-[90vh] overflow-y-auto glass-panel-strong sm:max-w-[560px]">
+      <DialogContent initialFocus={heading} className="max-h-[90vh] overflow-y-auto glass-panel-strong sm:max-w-[560px]">
         <DialogHeader>
-          <DialogTitle>{isOccurrence ? '編輯整個重複事件' : event ? '編輯行事曆事件' : '新增行事曆事件'}</DialogTitle>
+          <DialogTitle ref={heading} tabIndex={-1}>{isOccurrence ? '編輯整個重複事件' : event ? '編輯行事曆事件' : '新增行事曆事件'}</DialogTitle>
           <DialogDescription>
             {isOccurrence ? '將載入原始規則；儲存後會更新整個重複事件。' : '填寫事件的日期、類型與備註。'}
           </DialogDescription>
