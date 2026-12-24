@@ -78,7 +78,7 @@ pnpm dev:cloudflare</pre>
 <ul><li>
 <p>私人站根路徑 <code>/</code> 由 <code>spa/home.tsx</code>、<code>useFamilyOverview</code> 組合既有查詢。以台北今天為第 0 天：逾期家務、進行中及當天項目歸「今天與待辦」；第 1–7 天含到期家務與所有拜拜；第 8–29 天只列活動、行程、生日。前兩區無拜拜，才另顯示至次年底最近一天的全部規則。定時活動按台北開始時間排序。台北跨日及切回前景會重算日期；單一來源失敗會標示、可重試，不冒充無資料。沒有背景輪詢。</p>
 </li><li>
-<p>搜尋只在送出時查詢。備忘位置依 <code>kind === &#39;household&#39;</code> 和 ID 對照同一登入範圍已載入的備忘清單。讀取失敗、未填或無對應項目時只顯示標題；不顯示內文，不擴充搜尋 API、查詢次數或資料表。家人手冊中的預覽與線上版本差異以<a href="../project-status.html">專案現況</a>為準。</p>
+<p>搜尋只在送出時查詢。備忘位置依 <code>kind === &#39;household&#39;</code> 和 ID 對照同一登入範圍已載入的備忘清單。讀取失敗、未填或無對應項目時只顯示標題；不顯示內文，不擴充搜尋 API、查詢次數或資料表。線上版本與驗收範圍以<a href="../project-status.html">專案現況</a>為準。</p>
 </li><li>
 <p><code>FamilyCalendar</code>、<code>MonthGrid</code>、<code>AgendaDay</code> 用 <code>family-dates.ts</code> 合併日期，不複製資料。啟用成員才排生日，拜拜依規則、閏月及缺日判定；跨日行程含首尾，定時活動按台北日期。編輯重複活動影響整個系列。同行者從啟用成員挑選，保留當時名字，不連動改寫歷史。</p>
 </li><li>

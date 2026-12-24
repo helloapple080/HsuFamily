@@ -172,6 +172,8 @@ pnpm exec wrangler rollback PREVIOUS_VERSION_ID --config wrangler.staging.local.
 
 ## 6. 歷次發布驗證紀錄
 
+2026-12-24（台北時間）：比對 [286c935 的 CI](https://github.com/helloapple080/HsuFamily/actions/runs/51479440813)、遠端分支與乾淨副本。兩項 CI 成功，離線凍結安裝後重跑 232 項測試、Lint、型別及建置。確認免費方案與本期用量，`check:free` 與指定私人設定的乾跑通過，只有原 D1 和三個變數，無待套遷移。記下舊版後於 09:12 在原站發布，核對新版本與部署回報一致、流量 100%。未重跑 0005、變更權限或合併 `main`。匿名檢查及待驗事項見[專案現況](../project-status.md)。
+
 2026-12-21（台北時間）：工作分支 [90bccb4 的兩項檢查](https://github.com/helloapple080/HsuFamily/actions/runs/50653745528) 均通過。比對遠端與乾淨副本的提交，離線依鎖檔安裝、測試及建置；核對免費方案、當期用量、單一 D1、Access、來源和舊版流量。保留雲端還原點、本機加密備份與前後版本紀錄。先在記憶體還原試套，才在目標 D1 執行唯一待套的 0005。核對筆數、版本、日期及索引後，01:46 更新同站 Worker，新版承接 100% 流量，未合併 main。匿名與管理員範圍見[專案現況](../project-status.md)。
 
 2026-11-17（台北時間）：工作分支 `516fb08` 的 [CI](https://github.com/helloapple080/HsuFamily/actions/runs/43899310996) 已通過；公開展示的 [`main` 發布](https://github.com/helloapple080/HsuFamily/actions/runs/30146143974)及 [CodeQL 排程](https://github.com/helloapple080/HsuFamily/actions/runs/42736931107) 取自另一個提交 `bbe6168`，不算工作分支的 CodeQL 結果。重新驗證公開首頁 `200`／私人路徑 `404`、Cloudflare 匿名首頁／身分／拜拜 API `302`；測試 Worker 單一版本承接 100% 流量，D1 沒有待套遷移。本次文件更新不需要重新發布 Worker。
