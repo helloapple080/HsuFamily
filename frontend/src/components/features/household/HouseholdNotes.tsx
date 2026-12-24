@@ -118,7 +118,9 @@ function NoteEditor({ note, supportsDates, supportsMaintenance, pending, onCance
       <DialogDescription>留給家人查找的位置、做法或保養日期。</DialogDescription>
     </div>
     <form onSubmit={submit} className="flex min-h-0 flex-col">
-    <fieldset disabled={pending} className="grid min-h-0 min-w-0 gap-4 overflow-y-auto overscroll-contain px-4 py-4 sm:grid-cols-2 sm:px-6">
+    {/* 由外層捲動；小螢幕上 fieldset 可能裁掉底部欄位卻無法捲動。 */}
+    <div className="min-h-0 overflow-y-auto overscroll-contain">
+    <fieldset disabled={pending} className="grid min-w-0 gap-4 px-4 py-4 sm:grid-cols-2 sm:px-6">
       <div className="grid gap-2 sm:col-span-2">
         <Label htmlFor="note-title">標題</Label>
         <Input autoComplete="off" className={fieldStyle} id="note-title" name="title" required maxLength={householdFieldLimits.title} value={draft.title}
@@ -160,6 +162,7 @@ function NoteEditor({ note, supportsDates, supportsMaintenance, pending, onCance
         </div>}
       </div>}
     </fieldset>
+    </div>
     <div className="shrink-0 space-y-2 border-t border-border bg-popover px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
       {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
       <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">

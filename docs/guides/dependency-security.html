@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>套件與 CI 供應鏈安全檢查</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, "PingFang TC", sans-serif; }
+    body { max-width: 48rem; margin: auto; padding: 1rem 1.1rem 4rem; line-height: 1.75; overflow-wrap: anywhere; }
+    h1, h2 { line-height: 1.35; text-wrap: balance; }
+    h1 { font-size: clamp(1.45rem, 5vw, 2rem); }
+    h2 { font-size: 1.3rem; margin-top: 2rem; border-top: 1px solid GrayText; padding-top: 1rem; }
+    h1 span, h2 span a:first-child { display: none; }
+    h2 span { font-size: 1rem; margin-left: .5rem; }
+    a { color: light-dark(#155b91, #9bd5ff); text-underline-offset: .2em; }
+    nav a { display: inline-block; padding-block: .42rem; }
+    summary { padding: .6rem .8rem; cursor: pointer; font-weight: 600; }
+    details { background: light-dark(#eef5fa, #192d3d); border-radius: .6rem; margin: .6rem 0; }
+    .toc ul { padding: 0 1rem 1rem 2rem; }
+    .toc a { display: block; padding-block: .35rem; }
+    .example img { display: block; width: min(100%, 390px); height: auto; margin: auto; }
+    [aria-current=page] { font-weight: 700; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { padding: .45rem; border-bottom: 1px solid GrayText; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    pre { overflow-x: auto; padding: 1rem; border: 1px solid GrayText; border-radius: .5rem; }
+    code, tt { overflow-wrap: anywhere; }
+    li + li { margin-top: .35rem; }
+    @media print { nav { display: none; } pre { white-space: pre-wrap; } h2 { break-after: avoid; } }
+  </style>
+</head>
+<body>
+  <nav aria-label="手冊切換"><details><summary>切換手冊</summary><a href="../README.html">文件中心</a> · <a href="../project-status.html">專案現況</a> · <a href="../project-history.html">專案沿革</a> · <a href="user.html">家人使用</a> · <a href="owner.html">家族管理</a> · <a href="developer.html">開發與部署</a> · <a href="cloudflare-staging.html">Cloudflare 維運</a> · <a href="ci-cd.html">CI/CD</a> · <a href="dependency-security.html" aria-current="page">套件安全</a></details></nav>
+  <main id="top">
+<h1 id="label-E5-A5-97-E4-BB-B6-E8-88-87+CI+-E4-BE-9B-E6-87-89-E9-8F-88-E5-AE-89-E5-85-A8-E6-AA-A2-E6-9F-A5">套件與 CI 供應鏈安全檢查<span><a href="#label-E5-A5-97-E4-BB-B6-E8-88-87+CI+-E4-BE-9B-E6-87-89-E9-8F-88-E5-AE-89-E5-85-A8-E6-AA-A2-E6-9F-A5">&para;</a> <a href="#top">&uarr;</a></span></h1><details class="toc"><summary>本頁目錄</summary><ul><li><a href="#label-E7-A8-BD-E6-A0-B8-E7-AF-84-E5-9C-8D-E8-88-87-E7-B5-90-E6-9E-9C">稽核範圍與結果</a></li><li><a href="#label-E4-BF-AE-E5-BE-A9-E8-88-87-E9-98-B2-E6-AD-A2-E5-86-8D-E7-99-BC">修復與防止再發</a></li><li><a href="#label-E6-9C-AC-E6-A9-9F-E9-A9-97-E8-AD-89-E8-88-87-E7-99-BC-E5-B8-83-E5-89-8D-E8-A6-81-E5-81-9A-E4-BB-80-E9-BA-BC">本機驗證與發布前要做什麼</a></li></ul></details>
+
+<p><a href="../README.html">文件中心</a> · <a href="ci-cd.html">CI/CD 照做手冊</a> · <a href="../project-status.html">專案現況</a> · <a href="dependency-security.html">瀏覽器版</a></p>
+
+<h2 id="label-E7-A8-BD-E6-A0-B8-E7-AF-84-E5-9C-8D-E8-88-87-E7-B5-90-E6-9E-9C">稽核範圍與結果<span><a href="#label-E7-A8-BD-E6-A0-B8-E7-AF-84-E5-9C-8D-E8-88-87-E7-B5-90-E6-9E-9C">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p><strong>2026-12-24（工作分支）：</strong> 完整稽核列出 1 High、1 Moderate；正式相依僅 1 Moderate。測試環境 jsdom 引入的 <a href="https://github.com/advisories/GHSA-wp8c-jm64-5g84">parse5 高風險公告</a>以 8.x 範圍覆寫從 8.0.1 修至 8.1.1；<a href="https://github.com/advisories/GHSA-26pv-57r2-4g6r">Axios 中風險公告</a>將最低版本調至 1.22.0，鎖檔從 1.21.1 更新至 1.23.0。保留 24 小時發布緩衝與禁止安裝腳本，凍結安裝後重跑完整與正式稽核均未列已知漏洞。這是依賴檢查，不是遭入侵的證據。發布狀態看<a href="../project-status.html">專案現況</a>。</p>
+
+<p><strong>2026-12-19 追加檢查（本機）：</strong> 同一則 <a href="https://github.com/advisories/GHSA-rfgr-cjwv-66j6">semver 中度公告</a> 影響鎖檔內兩個版本。沿用 pnpm 覆寫限制，分別修至 6.3.2 和 7.8.6，不新增服務。重建鎖檔，停用安裝腳本並以凍結鎖檔安裝；<code>pnpm audit</code> 與 <code>pnpm audit:all</code> 均未列出已知漏洞。建置與測試見<a href="../project-status.html">專案現況</a>，不代表線上已更新。</p>
+
+<p>前一輪於 2026-12-07（台北）檢查 Cloudflare 工作分支：先量測鎖檔現況，再修受影響的開發及 CI 工具、重掃、重跑三種建置。這是本機稽核，不是已部署站的掃描或入侵調查；未變更帳戶、雲端資源或家族資料。</p>
+<table>
+<thead><tr><th scope="col">範圍</th><th scope="col">修正前</th><th scope="col">修正後</th></tr></thead>
+<tbody>
+<tr><td>npm 正式相依（含間接及選用套件）</td><td>無已知公告</td><td>無已知公告</td></tr>
+<tr><td>npm 完整相依樹（含開發、測試、建置）</td><td>1 Critical、23 High、26 Moderate、4 Low</td><td>無已知公告</td></tr>
+<tr><td>pnpm CLI（分開比對，未計入上兩列）</td><td>10.33.0：npm 回報 11 High、7 Moderate</td><td>11.29.0：npm 未回報公告；也涵蓋此輪另核對的上游修補</td></tr>
+</tbody>
+</table>
+<p>數字是稽核回傳的公告條目數，不代表同數量的獨立漏洞或可利用路徑。這批套件公告落在開發與建置範圍，不能據此說線上 Worker 存在同樣問題。</p>
+
+<h2 id="label-E4-BF-AE-E5-BE-A9-E8-88-87-E9-98-B2-E6-AD-A2-E5-86-8D-E7-99-BC">修復與防止再發<span><a href="#label-E4-BF-AE-E5-BE-A9-E8-88-87-E9-98-B2-E6-AD-A2-E5-86-8D-E7-99-BC">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<table>
+<thead><tr><th scope="col">項目</th><th scope="col">修正與參考</th></tr></thead>
+<tbody>
+<tr><td>Vite、Vitest 與 coverage</td><td>Vite <code>8.1.5 → 8.1.7</code>；Vitest 與 coverage 一起升到 <code>4.1.12</code>。例如 <a href="https://github.com/advisories/GHSA-587h-7wmj-h5pm">Vite 開發工具公告</a>。</td></tr>
+<tr><td>間接套件</td><td>鎖檔更新並以範圍限制 <code>@humanfs/node</code>、<code>minimatch</code>、<code>brace-expansion</code>、<code>cross-spawn</code>、<code>js-yaml</code>、<code>undici</code>；實際版號以工作區設定和鎖檔為準。代表公告：<a href="https://github.com/advisories/GHSA-ghv9-86vm-4v8m">cross-spawn</a>。沒有為清空報表而排除公告。</td></tr>
+<tr><td>pnpm 與安裝限制</td><td><code>10.33.0 → 11.29.0</code>，涵蓋 <a href="https://github.com/pnpm/pnpm/releases/tag/v10.34.9">v10 分支的路徑修補</a> 和 <a href="https://github.com/pnpm/pnpm/security/advisories/GHSA-8phr-vrxr-cgqc">11.28.1 修正的解壓資源耗盡</a>。依 <a href="https://pnpm.io/11.x/settings">pnpm v11 設定</a> 限制新解析版本的發布時間（至少 24 小時）和非一般登錄站來源的間接套件。關閉指令隱式安裝，先掃鎖檔；再明確依鎖檔安裝並禁止安裝腳本。24 小時只是緩衝，不是信任保證。</td></tr>
+<tr><td>GitHub Actions、Trivy 與 Pages</td><td>外部 Actions 固定完整提交 SHA；Checkout 不將憑證保留給後續一般步驟。Trivy 固定 CLI 版本。Pages 保留 <code>.nojekyll</code>，同時禁止其他隱藏檔進入公開產物。重跑方式見 <a href="ci-cd.html">CI/CD 照做手冊</a>。</td></tr>
+</tbody>
+</table>
+<h2 id="label-E6-9C-AC-E6-A9-9F-E9-A9-97-E8-AD-89-E8-88-87-E7-99-BC-E5-B8-83-E5-89-8D-E8-A6-81-E5-81-9A-E4-BB-80-E9-BA-BC">本機驗證與發布前要做什麼<span><a href="#label-E6-9C-AC-E6-A9-9F-E9-A9-97-E8-AD-89-E8-88-87-E7-99-BC-E5-B8-83-E5-89-8D-E8-A6-81-E5-81-9A-E4-BB-80-E9-BA-BC">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<ul><li>
+<p>Node.js <code>22.23.5</code>（核對官方校驗和）與 pnpm <code>11.29.0</code>：確認乾淨目錄可先掃鎖檔、不會建立 <code>node_modules</code>，再依鎖檔安裝。Lint、TypeScript、172 項測試、Vite／Worker、Next.js 回退版與私人路由、CSP 皆通過。隔離設定乾跑只有 D1 與三個身分／來源設定；Pages 產物封裝保留 <code>.nojekyll</code>，額外隱藏項目會被拒。</p>
+</li><li>
+<p>Trivy <code>0.77.0</code>：對 Git 來源工作快照掃描套件（含開發相依）與機密，無 High／Critical 相依發現；未掃本機私密設定或雲端資料。CycloneDX SBOM 是元件清單，不是安全認證。</p>
+</li><li>
+<p>ESLint 已更新至 <code>9.39.5</code>，但 <a href="https://eslint.org/version-support/">9.x 已結束支援</a>。現用 Next.js lint 組合仍有外掛未支援 ESLint 10；等上游相容再升主版，不強制覆寫相容性或關閉規則。</p>
+</li><li>
+<p><a href="../project-status.html">Node.js 12 月安全更新}[https://nodejs.org/en/blog/vulnerability/december-2026-security-releases/]後的本機複驗見{專案現況</a>。發布前仍須核對 22.x 最新安全版；CI 已要求取最新 22.x 修補。歷史套件稽核不能代表今天的公告狀態，也不涵蓋 Node.js 或 Cloudflare 託管執行環境。</p>
+</li><li>
+<p>前次本機稽核時未推送。2026-12-21 工作分支 <code>90bccb4</code> 的 <a href="https://github.com/helloapple080/HsuFamily/actions/runs/50653745528">CI</a> 完成鎖檔稽核、Trivy 與 SBOM 產製。另下載並解析 <code>sbom.cdx.json</code>：CycloneDX 1.7，含 699 個元件，semver 為 6.3.2、7.8.6。這不是已部署證明。掃描資料庫會變動；之後新增或升級相依，重跑 <code>pnpm audit:all</code> 並核對上游公告和鎖檔差異，不跳過 High／Critical。</p>
+</li></ul>
+  </main>
+</body>
+</html>

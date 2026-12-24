@@ -5,7 +5,7 @@ import { useFamilyExport, useFamilySearch } from '@/hooks/useFamilyDirectory'
 import { resultHref } from '@/lib/hosted/directory'
 import { areas } from '@/lib/hosted/directory-contract'
 
-export function DirectorySearch() {
+export function DirectorySearch({ locations }: { locations: ReadonlyMap<string, string> }) {
   const [text, setText] = useState('')
   const [term, setTerm] = useState('')
   const search = useFamilySearch(term)
@@ -32,7 +32,12 @@ export function DirectorySearch() {
             {results.map(({ kind, id, title }) => <li key={kind + id}>
               <a href={resultHref({ kind, id, title })} className="flex min-h-12 items-center gap-3 py-2 hover:text-primary">
                 <span className="shrink-0 text-sm text-muted-foreground">{areas[kind]}</span>
-                <span className="min-w-0 flex-1 wrap-anywhere">{title}</span>
+                <span className="min-w-0 flex-1 wrap-anywhere">
+                  {title}
+                  {kind === 'household' && locations.get(id) && (
+                    <span className="block text-sm text-muted-foreground">{locations.get(id)}</span>
+                  )}
+                </span>
                 <ChevronRight className="size-4 shrink-0" aria-hidden="true" />
               </a>
             </li>)}

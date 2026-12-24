@@ -1,17 +1,20 @@
 # 許氏入口網開發與部署手冊
 
-[切換至使用者手冊](user.md) · [CI/CD 照做手冊](ci-cd.md) · [瀏覽器版](developer.html)
+[文件中心](../README.md) · [專案現況](../project-status.md) · [家人手冊](user.md) · [CI/CD 照做手冊](ci-cd.md) · [瀏覽器版](developer.html)
 
 ## 私人入口網：Cloudflare／React＋Vite
 
-新入口網沿用 React 介面，部署到 `workers.dev` 可不買網域、不架家用主機。`frontend/spa` 組裝 React，`frontend/src/components/features`、`hooks` 和領域契約供兩個入口共享；`frontend/edge` 集中驗證 Access、同源及角色後，再存取 D1 和私人 R2。Cloudflare 沒有 PostgreSQL RLS：D1 只透過 Worker binding 存取，不對外公開。讀取與重新開啟頁面用共用資料；管理員編輯或刪除時用版本比對，防止兩人互蓋。這不是即時推播。
+React SPA 與 Worker 同源，瀏覽器只呼叫 `/api/hosted`。Access 擋在站點前方；Worker 還要獨立驗證 JWT 簽章、issuer、audience，查 D1 使用資格，寫入再檢查來源和管理員角色。D1 不具 PostgreSQL RLS，也不直接提供瀏覽器存取；Worker 是授權邊界。管理員修改與刪除使用版本比對防止互蓋，寫入後重查資料，不做即時推播。
 
-要送出改動、看 GitHub Actions、發布展示版或更新隔離站，請照 [CI/CD 照做手冊](ci-cd.md)：工作分支是自動檢查，公開展示由 `main` 發布，私人站在 CI 綠燈後由維運者手動部署。首次建立環境才使用下面的設定步驟，日常更新不需要重新建庫或放寬白名單。
+送改動、檢查 GitHub Actions、發布展示或更新隔離站，請照 [CI/CD 照做手冊](ci-cd.md)。本文描述程式能力，不代表相同功能已部署。
 
 ### 本機測試（不登入、不部署）
 
+先照 CI/CD 手冊準備 Node.js 22 的最新安全修補與鎖定的 pnpm 版本。根目錄 `.nvmrc` 指定 CI 的主版本；若已有 nvm，可在根目錄執行 `nvm install`、`nvm use`。這個檔案不會自行安裝或切換 Node。下面是啟動 SPA 和本機 D1 的最短路徑。
+
 ```sh
 cd frontend
+pnpm audit:all
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm lint
 pnpm test
@@ -20,7 +23,33 @@ pnpm exec wrangler d1 migrations apply DB --local
 pnpm dev:cloudflare
 ```
 
-`check:cloudflare` 只建置 Vite 和檢查 Worker 打包。開啟 Wrangler 顯示的本機網址可查看網頁殼；私人 API 無驗簽設定回 503。沒有可部署的測試身分／驗簽後門。登入和照片的真實服務行為還須雲端驗證；本機測試不構成上線許可。
+`check:cloudflare` 建置 Vite、檢查主題樣式並乾跑 Worker 打包，不會部署。開啟 Wrangler 顯示的本機網址可查看網頁殼；私人 API 無驗簽設定回 503。沒有可部署的測試身分／驗簽後門。本機測試不構成上線許可。
+
+macOS 若 Vitest 出現 `Cannot find native binding`，先找最內層錯誤。若是 `different Team IDs`，用 `node -p "process.execPath"` 檢查是否誤用桌面程式內建的 Node；改用獨立 Node 22，確認版本後再測。不需關閉簽章保護或刪除鎖檔。
+
+### AI 接手與工作樹設定
+
+在原始碼工作區，先看 `AGENTS.md`；`frontend/AGENTS.md` 內自動產生的 Next.js 說明只適用於涉及 Next.js 的工作。專案規則和工作流程放在 `.agents/rules/`、`.agents/workflows/`。需求明確的小改直接修正並驗證，重大取捨才另做設計。不要把「所有 Skill 都可用」解讀為每次要跑全部流程。
+
+| 要處理的工作 | 到哪裡查 |
+| --- | --- |
+| 免登入驗證、手機備忘畫面 | `dev-start.md`、`frontend-rules.md`，先分清私人 SPA、共用頁、回退版與展示版。 |
+| 審查 API 或處理多人衝突 | `code-review`、`error-handling`，確認身分、角色、來源、版本與錯誤碼。 |
+| 跨年拜拜、閏月與小月 | `lunar-calendar`，沿用已測試的換算函式。 |
+| Next.js 回退及靜態展示 | `nextjs-component`。展示建置暫移登入頁和代理檔，不能與其他 Next 建置或開發服務並行。 |
+
+如有個人工作樹設定，先用 `git check-ignore .codex/config.toml` 確認不會提交，另行保管；勿把本機帳號、權限偏好或憑證加入版本庫。接手者的模型、權限及審核政策以各自實際設定為準。
+
+驗證時從本專案新開工作，確認模型、推理及權限；改設定不等於已切換進行中的對話。要還原時，先保留本機檔案，再只移除想還原的欄位，重新開啟並確認繼承值。不要假設全域權限比工作樹更嚴格。沒裝 Codex 也可以照前節建置與測試。
+
+### 家庭首頁、月曆和資料流（私人版）
+
+- 私人站根路徑 `/` 由 `spa/home.tsx`、`useFamilyOverview` 組合既有查詢。以台北今天為第 0 天：逾期家務、進行中及當天項目歸「今天與待辦」；第 1–7 天含到期家務與所有拜拜；第 8–29 天只列活動、行程、生日。前兩區無拜拜，才另顯示至次年底最近一天的全部規則。定時活動按台北開始時間排序。台北跨日及切回前景會重算日期；單一來源失敗會標示、可重試，不冒充無資料。沒有背景輪詢。
+- 搜尋只在送出時查詢。備忘位置依 `kind === 'household'` 和 ID 對照同一登入範圍已載入的備忘清單。讀取失敗、未填或無對應項目時只顯示標題；不顯示內文，不擴充搜尋 API、查詢次數或資料表。家人手冊中的預覽與線上版本差異以[專案現況](../project-status.md)為準。
+- `FamilyCalendar`、`MonthGrid`、`AgendaDay` 用 `family-dates.ts` 合併日期，不複製資料。啟用成員才排生日，拜拜依規則、閏月及缺日判定；跨日行程含首尾，定時活動按台北日期。編輯重複活動影響整個系列。同行者從啟用成員挑選，保留當時名字，不連動改寫歷史。
+- 定位：`/calendar#YYYY-MM-DD`、`#event-UUID`、`#worship`；行程、成員與備忘用各路徑加 `#UUID`。行程可用 `GET /api/hosted/itineraries/:id` 單筆讀取。成員與規則每頁 500 筆，以回應 `Portal-Next-Record` 接續 `?after=`，游標重複或超限則明確失敗。
+- `edge/directory.ts`：兩個 POST 都驗同源、Access 與 D1。唯讀也可用 `/api/hosted/search`（1–80 字、每頁 20、關鍵字不進網址，只回分類、標題、ID 與分頁資訊；停用資料限管理員）。`/api/hosted/export` 限管理員，按 ID 讀 records／household，每頁 25 筆，含版本、修改時間及處理紀錄，不含帳號、建立者或照片。總計超過 5,000 筆或分頁內容合計超過 16 MiB、任一頁失敗即不建立下載檔。JSON 保留結構，CSV 加 BOM 和公式防護。跨頁非同一時間快照，請暫停編輯；不可取代 SQL 備份。
+- `DriveText` 僅將指定的 HTTPS Drive 檔案／資料夾格式變成連結，不嵌入、不抓圖、不驗雲端權限。`calendar-file.ts` 在裝置建立單一 .ics：標題及時間、全天結束用次日、私人標記、提前一天顯示提醒。沒有自動寄信、同步或通知送達保證。
 
 ### 家用備忘：Cloudflare 專屬
 
@@ -28,52 +57,25 @@ pnpm dev:cloudflare
 - `src/lib/hosted/household-contract.ts` 驗證純文字和欄位長度；`edge/router.ts` 先驗證 Access、D1 資格、同源及角色，`edge/household.ts` 用參數化 SQL 讀寫。分類為供水、店務、設備、其他，標題 100 字、位置 120 字、說明 2,000 字。D1 以同一 SQL 敘述限制新增超過 200 筆；搜尋只在瀏覽器記憶體篩選，不將關鍵字放入網址。
 - `0003_household_notes.sql` 建立 `portal_household_notes` 與索引；`0004_household_dates.sql` 加入可空的 `completed_on`／`due_on`。新 API 接受 1901–2100 年的合法 `YYYY-MM-DD`；新版傳入兩欄（可各自為 `null`），舊版兩欄都沒傳時，更新會保留日期。明確傳 `null` 才會清除；舊紀錄沒有日期時視為未設定。
 - 新版前端讀取備忘時送 `Portal-Household-Dates: 1`；只有帶標頭的請求才會收到擴充格式，避免舊分頁拒讀未知欄位。Worker 回退時，舊版不回能力標頭，新分頁重新整理後仍可編輯文字。編輯日期時若收到回退後的資料，保留草稿、不會默默丟棄日期。
-- 先依[隔離站手冊](cloudflare-staging.md)還原演練並核對筆數，再套 `0004`，最後發布新版 Worker。回退 Worker 保留兩個新欄位與資料，舊畫面不顯示日期；不要刪欄位、刪表或用舊備份覆蓋現有庫。備份要同時包含備忘表和外鍵依賴的 `portal_access`。
+- **先備份並在還原副本試套，再對目標 D1 套用 0005，最後發布 Worker。** 新版會讀取 `0005_household_maintenance.sql` 的 `repeat_months`（空、1、3、6、12）與 `completion_history`（預設空陣列）。新版帶 `Portal-Household-Maintenance: 1`；舊分頁省略週期時不覆蓋它。歷史只供讀取，不接受表單改寫。
+- 同源管理員帶 `If-Match`，向 `POST /api/hosted/household/:id` 傳 `{ "action": "complete", "completedOn": "YYYY-MM-DD" }`。只接受台北今天；從完成日起算，月底截短，單次清除到期日；首次保留過往處理日。日期、歷史及版本一起更新，不允許同日重記或超過 240 筆。回退先停寫，保留欄位及資料，見[還原步驟](cloudflare-staging.md)。
 - `civil-date.ts` 用 `Asia/Taipei` 取今天，日數運算不讀取瀏覽器時區。備忘期限排序和狀態只在前端計算，沒有排程、推播、R2、Images 或第三方搜尋。拜拜日期用同一個今天取得本年、次年的下一次出現，獨立於查詢年份，沿用原有農曆及閏月規則。
 
 ### 響應式版面與回歸驗收
 
-- `frontend/spa/index.html` 設定手機視窗；共用 `PortalLayout` 以 `md` 斷點切換手機底部導覽和桌面側欄。手機主導覽觸控高度至少 48 CSS px，標示 `aria-current`，右上選單只放帳號與顯示設定。活動月曆保留七欄，只有月曆區能左右捲，不應讓整頁橫向捲動。
-- `HostedCalendarViews` 先顯示「活動月曆」，「拜拜日期」排第二；`HostedCalendarViews.test.tsx` 驗證預設檢視、鍵盤焦點順序和雙向切換。這次只調整共用私人頁面，沒有修改 API、資料庫或公開展示版。
-- Cloudflare 私人站的行程區間沿用 `date`／`endDate`，查詢時以 `from`／`to` 對整個可見資料集做包含首尾的重疊篩選，再套用游標。月曆的 `GET /api/hosted/agenda` 只回傳每筆的來源、識別碼、標題與日期，限六週及 500 筆，授權及禁止共用快取與原 API 相同。寫入原紀錄後失效摘要，不產生月曆副本，不需 D1 遷移。
-- 備忘表單在 320×568、390×844 和 568×320 檢查不橫向溢出，表單本體可捲而按鈕固定在底部。開啟時焦點停在標題，取消時回到觸發按鈕。模擬尺寸可驗證布局，實機鍵盤和日期選擇器仍要另驗。
+- `frontend/spa/index.html` 設定手機視窗；共用 `PortalLayout` 以 `md` 斷點切換手機底部導覽和桌面側欄。手機主導覽觸控高度至少 48 CSS px，標示 `aria-current`，右上選單只放帳號與顯示設定。私人版五個入口，七欄月曆應在 320 px 同時可見。`spa/public/manifest.webmanifest` 配合建置產生的兩種圖示，支援主畫面捷徑；不安裝離線快取。
+- `HostedCalendarViews` 先顯示「活動月曆」，「拜拜日期」排第二；`HostedCalendarViews.test.tsx` 驗證預設檢視、鍵盤焦點順序和雙向切換。
+- 日期聯動程式沿用行程 `date`／`endDate`，以 `from`／`to` 做包含首尾的重疊篩選，再套游標。月曆 `GET /api/hosted/agenda` 只回傳來源、識別碼、標題與日期；API 限六週及 500 筆，月曆查顯示月份、首頁查 30 天，超量會回 `413`。同樣驗證身分並禁止共用快取；寫入原紀錄後失效摘要，不產生月曆副本；保養欄位仍須 0005。
+- 備忘表單在 320×568、390×844 和 568×320 檢查不橫向溢出。管理員編輯定期備忘，焦點應停在標題。**從欄位區實際捲到最下方**，確認「保養週期」可點、在固定的「儲存」上方，再取消並確認焦點回到觸發按鈕。捲動容器是 fieldset 外的 div；只測整頁寬度或直接聚焦下拉選單，會漏掉欄位被裁切的情形。實機鍵盤和日期選擇器仍要另驗。
 - 在隔離站使用已核准帳號，以 320×568、390×844 的 CSS 視窗尺寸檢查主要頁面與選單，實際換月、搜尋並開啟表單；比較整頁捲動寬度與視窗內容寬度。Safari／Chrome 真機另外測斷點、觸控、地址列、鍵盤遮擋及回到上一頁。
 - 行程表單回歸：把視窗切到 568×320，選「歷年行程 → 新增行程」。表單外框須留在視窗內，表單應可獨立上下捲到取消與儲存。空表單按「儲存」只顯示必填錯誤，不新增資料；再按「取消」應可關閉。舊版外框約 `-97` 到 `417` px，不可捲；修正版約 `16` 到 `304` px，可捲。修正在 `features/itineraries/ItineraryDialog`，未改共用 shadcn/ui 元件、API 或角色。
 
-### 目前進度與零額外扣款規則
+### 雲端建置與驗收
 
-先看[這次實作紀錄與可重做步驟](cloudflare-staging.md)。Workers Free 與測試 D1 已有一個受 Zero Trust Free 保護的固定網址；只允許一個 Cloudflare 帳號，已驗證匿名進不去。隔離站現在沒有正式資料，也不需要灌入假資料才能查看介面。R2 已開通，但本入口網沒有建立桶，也沒有連接 R2 或 Images。下列完整驗收流程含**未獲執行許可的超額計費服務**，不是已完成的清單。零額外扣款是硬限制時，請勿執行其中 R2／Images 連接步驟。
-
-### 完整雲端驗收流程（目前只執行免費且已驗證的部分）
-
-1. 維運者先在 `frontend` 執行 `pnpm exec wrangler login` 完成瀏覽器授權，再用 `pnpm exec wrangler whoami` 核對帳戶。開啟 Cloudflare Zero Trust Free 與 R2 Standard，若介面要求升級或有額外費用先停。建立**獨立**測試 Worker、D1 資料庫及 R2 桶，命名例如 `hsu-family-staging`。桶的 Public Development URL（`r2.dev`）、公開網域通通關閉。正式和測試不得共用 D1、R2 或 Access audience。
-2. 在 `frontend` 複製 `wrangler.jsonc` 為受 Git 忽略的 `wrangler.staging.local.jsonc`。換成測試 Worker 名稱、D1 名稱、DB 網頁顯示的 UUID 與 R2 名稱；保留 `preview_urls: false`、`run_worker_first` 及 Images binding。第一次可用 `workers_dev: false` 和不設 `vars` 建立 Worker，不公開路由，API 仍拒絕。先執行本機驗證，再分別執行 `pnpm exec wrangler d1 migrations apply DB --remote --config wrangler.staging.local.jsonc`、`pnpm exec wrangler deploy --config wrangler.staging.local.jsonc`。核對終端目標是測試用資源；沒有 Access 前不放資料、不提供網址。
-3. 在測試 Worker 的 Access 頁選 `All traffic`，逐一核准測試信箱，不開 `Everyone`、`Bypass` 或服務權杖。目前測試站使用 Cloudflare 帳號；未來家人可評估使用 [Email one-time PIN](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)，變更登入方法後要重新驗證身分綁定。Access 政策先套用，再在**測試設定檔**啟用 `workers_dev: true`、保留 `preview_urls: false`，先部署不含 `vars` 的設定。確認無痕瀏覽需要登入後，加入以下 `vars`，以實際應用替換示範值，重新部署並再次確認未登入無法存取。
-
-```json
-"vars": {
-  "PORTAL_ORIGIN": "https://hsu-family-staging.example.workers.dev",
-  "ACCESS_ISSUER": "https://example-team.cloudflareaccess.com",
-  "ACCESS_AUDIENCE": "在 Access 應用程式裡複製的 64 位十六進位 AUD"
-}
-```
-
-4. 在那個**測試 D1** 的 SQL Console 執行以下示意。UUID 使用 `crypto.randomUUID()` 產生，信箱改成兩個有權收登入碼的測試信箱、全小寫；Access 白名單也要含這兩個信箱。第一次成功存取會綁定 Access 身分。撤權把 `portal_access.active` 設為 `0` 並將信箱移出 Access 白名單；不要刪除有歷史紀錄的帳號。角色只由雲端維運者設定。
-
-```sql
-INSERT INTO portal_access (id, email, role)
-VALUES ('<管理員 UUID>', 'admin@example.com', 'Admin'),
-       ('<唯讀家人 UUID>', 'reader@example.com', 'User');
-```
-
-5. 使用兩個瀏覽器帳號及無痕模式驗收：無登入／未白名單、管理員、唯讀、撤權後開啟既有照片連結、同時修改舊版本、2026／2036 及閏月、手機與深淺主題。測合法 WebP、帶 EXIF/GPS 的 JPEG、假圖片、接近 2 MiB、讀取不快取、重新整理 `/members` 和 API `404` 不變網頁。檢查 Cloudflare Worker 指標中最重請求的 CPU 時間與 Images 轉檔是否可在該帳戶免費層工作；未通過不升級也不正式切換。
-
-### 費用、備份與回復
-
-- [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) 10 萬動態請求／天、單次 CPU 10 ms；[Access](https://www.cloudflare.com/plans/zero-trust-services/) 免費最多 50 人；[D1](https://developers.cloudflare.com/d1/platform/pricing/) 每天 500 萬列讀、10 萬列寫、帳戶總 5 GB（[單一資料庫 500 MB](https://developers.cloudflare.com/d1/platform/limits/)）。同時使用受上述請求與資料庫額度限制，沒有另外的同步服務費。
-- [R2 Standard](https://developers.cloudflare.com/r2/pricing/) 每月 10 GB-month、100 萬次 A 類、1,000 萬次 B 類操作免費，超額可收費。這不是零費用硬上限；使用 70% 前就檢查，涵蓋同帳戶其他用途與測試環境。[Images](https://developers.cloudflare.com/images/pricing/) 文件列出免費每月 5,000 個不同轉檔，舊版 [R2 上傳教學](https://developers.cloudflare.com/images/tutorials/optimize-user-uploaded-image/) 對 binding 仍要求 Paid，必須在實際 Free 帳戶驗證；不能轉檔就拒絕上傳，不存原圖、不自動升級。
-- [D1 匯出](https://developers.cloudflare.com/d1/best-practices/import-export-data/) 可使用 `pnpm exec wrangler d1 export DB --remote --output <備份檔路徑> --config wrangler.staging.local.jsonc`；照片要用 R2 的私有 S3 工具獨立複製、做 SHA-256 清單，不能把 SQL 當成照片備份。停寫後取得一致備份，放在不同位置並加密。從空的隔離 D1／R2 演練還原、核對每筆圖片索引及內容再切換。D1／R2 無跨服務交易；部分失敗後先用管理介面重試，仍未恢復時停寫、比對私有索引與 R2 清單，備份並人工清理，勿直接刪可見圖片。
-- 既有 PostgreSQL SQL 和 MongoDB 離線匯出不能直接套用 D1。搬移前先輸出唯讀備份並核對紀錄、時區、農曆與照片。此分支不會搬既有資料或登入密碼；正式搬移和實際還原需要單獨演練。只讓一個正式站接受寫入，回退先停止新站寫入並保留新站變更做對帳。
+- **首次建立、帳號、費用、備份與隔離還原：** 用 [Cloudflare 隔離站手冊](cloudflare-staging.md)。正式與隔離環境不共用 D1 或 Access audience；目前不接 R2／Images，也不需要為本專案開通。
+- **既有站的更新與 Worker 回退：** 用 [CI/CD 照做手冊](ci-cd.md)。帳號新增不用重新部署，也不授予 Cloudflare 後台權限。若發現 GitHub 授權失效，照 CI/CD 的登入排查，不跳過發布閘門。
+- **改功能時的驗收：** 檢查匿名、未白名單、管理員、唯讀、撤權、同時編輯、重新整理私人頁和 API 404；再跑跨年農曆、閏月、深淺色、手機表單。線上驗收只用核准的隔離資源；不要拿正式家族資料重現問題或復原覆蓋原庫。
+- **資料可攜與回復：** PostgreSQL SQL 和 MongoDB 匯出不能直接當 D1 遷移。搬移前做唯讀、加密備份，逐項核對筆數、日期、農曆、角色和外部照片權限。照片檔不在 D1 SQL；以供應者的獨立備份及權限清單管理。切換後只留一個正式寫入來源；回退先停寫並保留新站變更供對帳。不複製登入密碼或 Access 工作階段。
 
 [Cloudflare 官方 React／Vite](https://developers.cloudflare.com/workers/framework-guides/web-apps/react/) · [Workers Access 設定](https://developers.cloudflare.com/workers/configuration/cloudflare-access/) · [Wrangler 設定](https://developers.cloudflare.com/workers/wrangler/configuration/)
 
@@ -115,7 +117,7 @@ on conflict (singleton) do update set secret = excluded.secret;
 
 登入與資料使用同源 `/api/hosted`；API 和 RLS 各自檢查角色。照片走私人桶，伺服器驗證實際格式、縮圖成 WebP 並去除 EXIF 後，才發出限帳號、檔名與期限的上傳憑證。Storage 不與應用資料共用交易；若並行刪除造成殘留物件，普通家人仍讀不到，應在測試專案驗證補償與管理員清理流程。不得用 SQL 刪除 Storage 物件。公開展示版不包含私人 API；私人 API 預設啟用，環境設定缺少時回傳 503，不會回退到舊站。[Storage 權限](https://supabase.com/docs/guides/storage/security/access-control)
 
-在 `frontend` 執行 `pnpm test`、`pnpm lint`、`pnpm audit:prod`、`pnpm test:csp`、`pnpm build`，另執行 `pnpm build:pages` 和 `pnpm test:pages`。RLS 測試使用嵌入式 PostgreSQL；登入和照片測試用真實 SDK 搭配模擬服務。這些測試不能取代託管 Auth 與 Storage 的驗收。
+在 `frontend` 依 [CI/CD 照做手冊](ci-cd.md)跑同一套鎖檔稽核、測試、Lint、Next.js、CSP 和 Pages 檢查。RLS 測試使用嵌入式 PostgreSQL；登入和照片測試用真實 SDK 搭配模擬服務。這些測試不能取代託管 Auth 與 Storage 的驗收。
 
 ### 搬遷、備份與回復
 
@@ -131,7 +133,11 @@ on conflict (singleton) do update set secret = excluded.secret;
 
 ## 程式結構與測試
 
-- `frontend/src/app`：Next.js 頁面、登入與同源私人 API。
-- `frontend/src/components/features` 和 `frontend/src/hooks`：介面、表單及 React Query 請求。
-- `frontend/src/lib/hosted`：HTTP 授權、資料契約、PostgreSQL 存取與圖片驗證；`supabase/migrations` 維護資料表和 RLS。
-- Node.js 22、pnpm 10.33。CI 會跑測試、lint、CSP、正式建置、公開展示靜態檢查、依賴掃描及供應鏈檢查。歷史 .NET 測試不屬於現行發布門檻。
+| 要改什麼 | 從這裡進入 |
+| --- | --- |
+| Cloudflare 路由、SPA 組裝與靜態產物 | `frontend/spa`、`frontend/vite.spa.config.ts`、`frontend/wrangler.jsonc`；遠端務必另用被忽略的隔離設定。 |
+| 介面、表單、快取與請求 | `frontend/src/components/features` 和 `frontend/src/hooks`；兩個 React 入口共用，不在元件直接 fetch。 |
+| 日期規則及輸入契約 | `frontend/src/lib/hosted`；民用日期用台北時區規則，避免用瀏覽器時區解讀日期字串。 |
+| Cloudflare 身分、HTTP、D1 | `frontend/edge/access.ts`、`router.ts`、`http.ts`；`records.ts`、`household.ts`、`agenda.ts` 各處理不同資料職責，變更結構才新增 `frontend/edge/migrations`。 |
+| Next.js 回退、PostgreSQL 與照片契約 | `frontend/src/app`、`frontend/src/lib/hosted`、`supabase/migrations`；私人照片合約上限見程式，現行 Cloudflare 隔離站沒有接上傳服務。 |
+| 回歸測試與發布檢查 | `frontend/edge/tests`、各功能的 `__tests__`、`.github/workflows`；命令與 CI 規則以 [CI/CD 手冊](ci-cd.md)為準，歷史 .NET 測試不屬現行門檻。 |

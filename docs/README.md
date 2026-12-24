@@ -1,78 +1,37 @@
 ---
 title: 許氏入口網文件中心
 aliases: [HsuFamily 文件中心, 許氏入口網知識庫]
-tags: [HsuFamily, documentation, Obsidian, governance]
-updated: 2026-11-17
-code_baseline: 57d1110
+tags: [HsuFamily, documentation, Obsidian]
 ---
 
 # 許氏入口網文件中心
 
-## 開發與使用手冊
+- **第一次使用？** [家人手機圖解](guides/user.md) 從收驗證碼開始，示範找水塔、查拜拜、換濾芯。
+- **負責管帳號？** [家族管理者手冊](guides/owner.md) 說明加人、停權、查費用、留副本和排除故障。
+- **維護程式或交給 AI？** 先看[專案現況](project-status.md)及[開發者手冊](guides/developer.md)。歷史紀錄不能代替現行手冊。
 
-- 開發者：[Markdown](./guides/developer.md) · [HTML](./guides/developer.html)，含 Cloudflare 隔離站、驗收、備份與 Next.js／Supabase 回退方案。
-- 家人：[Markdown](./guides/user.md) · [HTML](./guides/user.html)，含登入、農曆行事曆及介面操作。
-- CI/CD：[Markdown](./guides/ci-cd.md) · [HTML](./guides/ci-cd.html)，含 GitHub Actions、故障排除、公開展示發布、私人測試站更新與回復。
+## 資訊去哪裡找
 
-## 公開展示網站
+| 想找什麼 | 唯一主要來源 |
+| --- | --- |
+| 現在線上是什麼版本？哪些功能還沒上線？ | [專案現況與交接](project-status.md) |
+| 如何記錄同行家人、定期保養、分享照片或加入日曆？ | [家人手冊](guides/user.md) |
+| 要開通哪種角色、確認費用、匯出資料或換人維護？ | [管理者手冊](guides/owner.md) |
+| 怎麼在本機跑？AI 接手、專案設定與還原、程式及資料邊界在哪？ | [開發者手冊](guides/developer.md) |
+| 怎麼建立私人站、管理帳號、備份或還原資料庫？ | [Cloudflare 隔離站手冊](guides/cloudflare-staging.md) |
+| 怎麼修 GitHub 登入、查 CI、發布和回退 Worker？ | [CI/CD 照做手冊](guides/ci-cd.md) |
+| 套件稽核查到什麼、修了哪些工具、還有哪些限制？ | [套件與 CI 供應鏈安全](guides/dependency-security.md) |
+| 為什麼從 .NET／MongoDB 走到 Cloudflare？當時有哪些取捨與風險？ | [專案沿革與決策](project-history.md) |
 
-GitHub Pages 唯讀展示版：<https://helloapple080.github.io/HsuFamily/>
+## 接手與更新規則
 
-- 所有姓名、聯絡方式、事件與行程皆為虛構 fixtures，不含 MongoDB 既有資料。
-- 展示版不提供私人 API 或登入，也不處理登入 Cookie 或密碼。
-- 新增、修改與刪除只會顯示「公開展示模式不會儲存任何變更」，不會永久保存。
-- 每次 `main` 更新後由 `.github/workflows/pages.yml` 自動測試、靜態建置並部署。
-- 新私人測試站使用 React＋Vite、Cloudflare Workers／Access／D1，與公開展示分開發布。Next.js／Supabase 是保留的回退方案；未切換正式站。
+1. **先定位環境。** 開始前看 `git status --short --branch`，保留他人未提交變更。需要判斷線上狀態時，用 CI 綁定的 Git SHA、Cloudflare 部署 ID 或實際執行證據；缺證據就標成未驗證。
+2. **只改主文件。** 操作步驟留在各手冊；功能上線狀態、待辦、驗收證據只更新「專案現況」；設計理由與歷史事件留在「專案沿革」或連結到原始規格。新決策註明日期、狀態與依據，不把討論中的方向寫成承諾。
+3. **HTML 和 Obsidian 是副本。** Markdown 是原稿，HTML 依 [CI/CD 手冊](guides/ci-cd.md)重新產生，不手改。同步 Obsidian 時先比對，保留使用者自己的筆記，不做刪除式同步；同步後按相對路徑比對內容。Obsidian 沒有程式碼與部署設定，開發請回 Git 工作區。
+4. **文件也是公開邊界。** Git、CI 日誌、簡報和同步清單都不放家人信箱、驗證碼、真實紀錄、備份內容或憑證。沒有驗證的歷史不能補造。
 
-## 歷史稽核：舊版基準結論
+## 歷史資料索引（不是現行部署指令）
 
-以下基準、附件與簡報保留供歷史查閱，不代表現行 Supabase 環境已通過上線驗收。現行操作請以開發與使用手冊為準。
-
-截至程式碼基準 `57d1110`，本專案已具備**企業級工程思維**，且已知的程式碼 Critical／High 安全基線已完成修復與回歸驗證。這代表架構、安全、測試、供應鏈與部署設定已有可持續執行的閉環；不代表已取得正式生產環境、法遵或第三方資安認證。
-
-目前沒有仍開啟的程式碼 High／Critical release blocker。剩餘項目主要是正式 TLS／DNS／proxy、Secret Manager、監控告警、備份還原、RPO／RTO、事故演練、權限治理與獨立滲透測試等**環境及治理風險**。
-
-## 歷史驗證快照
-
-| 項目 | 結果 |
-|---|---|
-| 本機 .NET | SDK `10.0.302`；ASP.NET Core／.NET runtime `10.0.10` |
-| 後端測試 | `158/158` 通過；CI 設定最低預期測試數 `150` |
-| 前端測試 | `54/54` 通過（12 個 test files） |
-| 前端品質 | ESLint 通過；Next.js production build 通過 |
-| NuGet | 5 個 projects 未發現已知 vulnerable package |
-| pnpm production audit | Critical `0`、High `0`；剩餘 Low `1` |
-| 供應鏈 | CodeQL、Trivy High/Critical gate、CycloneDX SBOM、Dependabot 已納入 repository |
-| 遠端證據 | [CI run 30112837936](https://github.com/helloapple080/HsuFamily/actions/runs/30112837936) 與 [CodeQL run 30112838098](https://github.com/helloapple080/HsuFamily/actions/runs/30112838098) 全數通過 |
-
-> 測試通過與依賴掃描是程式碼證據；正式上線仍需完成 [部署與維運手冊](./04-部署與維運手冊.md) 的環境驗收。
-
-## 歷史文件閱讀順序
-
-1. [管理摘要](./01-管理摘要.md)－供長官快速決策。
-2. [系統與架構全覽](./02-系統與架構全覽.md)－技術與信任邊界。
-3. [安全風險與修復台帳](./03-安全風險與修復台帳.md)－已解決與剩餘風險分流。
-4. [部署與維運手冊](./04-部署與維運手冊.md)－部署、驗證、備份與事故處理。
-5. [企業級成熟度與後續路線圖](./05-企業級成熟度與後續路線圖.md)－管理成熟度與投資順序。
-6. [對話需求驗收與 Skills 紀錄](./06-對話需求驗收與Skills紀錄.md)－完整需求、流程與工具使用證據。
-7. [Skills 全面自檢報告](./07-Skills全面自檢報告.md)－截至本基準的技術自檢結論。
-8. [簡報 Open Design 規格](./presentation/OPEN-DESIGN.md)－10 頁長官簡報的最新敘事來源。
-
-簡報檔：[HsuFamily-Enterprise-Readiness.pptx](./presentation/HsuFamily-Enterprise-Readiness.pptx)。PPTX 已依本基準重新產製，並通過逐頁渲染、overflow 與 Open Design template fidelity 驗證。
-
-## 文件治理
-
-- Markdown 是稽核與 Obsidian 的 source of truth；PPTX 只做管理摘要。
-- 每份主文件都包含 YAML frontmatter、基準 SHA 與相對連結，能直接匯入 Obsidian。
-- 本機 Obsidian vault 會在最終提交後同步，並以檔案雜湊比對留證。
-- 歷史設計與執行計畫保留在 `docs/superpowers/`，它們記錄當時決策，不代表當前 open risk。
-- 安全不是一次性證書；每次 release 應重跑測試、依賴掃描、CodeQL／Trivy，並更新風險台帳。
-
-## 證據優先順序
-
-1. 實際命令輸出與 CI artifacts。
-2. 程式碼與測試。
-3. 本文件台帳。
-4. 簡報摘要。
-
-若四者不一致，以較新的可重現證據為準。
+- 主管簡報：[管理摘要](01-管理摘要.md) · [Open Design 規格](presentation/OPEN-DESIGN.md) · [可編輯 PowerPoint](presentation/HsuFamily-Enterprise-Readiness.pptx)。
+- 原版 .NET 稽核：[架構全覽](02-系統與架構全覽.md) · [風險修復台帳](03-安全風險與修復台帳.md) · [舊版部署手冊](04-部署與維運手冊.md) · [成熟度與路線圖](05-企業級成熟度與後續路線圖.md)。
+- 原始需求與工具證據：[對話需求驗收](06-對話需求驗收與Skills紀錄.md) · [Skills 自檢](07-Skills全面自檢報告.md)；後續設計與執行計畫見 [專案沿革](project-history.md) 的各階段連結。

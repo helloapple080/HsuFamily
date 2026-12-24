@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>許氏入口網文件中心</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, "PingFang TC", sans-serif; }
+    body { max-width: 48rem; margin: auto; padding: 1rem 1.1rem 4rem; line-height: 1.75; overflow-wrap: anywhere; }
+    h1, h2 { line-height: 1.35; text-wrap: balance; }
+    h1 { font-size: clamp(1.45rem, 5vw, 2rem); }
+    h2 { font-size: 1.3rem; margin-top: 2rem; border-top: 1px solid GrayText; padding-top: 1rem; }
+    h1 span, h2 span a:first-child { display: none; }
+    h2 span { font-size: 1rem; margin-left: .5rem; }
+    a { color: light-dark(#155b91, #9bd5ff); text-underline-offset: .2em; }
+    nav a { display: inline-block; padding-block: .42rem; }
+    summary { padding: .6rem .8rem; cursor: pointer; font-weight: 600; }
+    details { background: light-dark(#eef5fa, #192d3d); border-radius: .6rem; margin: .6rem 0; }
+    .toc ul { padding: 0 1rem 1rem 2rem; }
+    .toc a { display: block; padding-block: .35rem; }
+    .example img { display: block; width: min(100%, 390px); height: auto; margin: auto; }
+    [aria-current=page] { font-weight: 700; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { padding: .45rem; border-bottom: 1px solid GrayText; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+    pre { overflow-x: auto; padding: 1rem; border: 1px solid GrayText; border-radius: .5rem; }
+    code, tt { overflow-wrap: anywhere; }
+    li + li { margin-top: .35rem; }
+    @media print { nav { display: none; } pre { white-space: pre-wrap; } h2 { break-after: avoid; } }
+  </style>
+</head>
+<body>
+  <nav aria-label="手冊切換"><details><summary>切換手冊</summary><a href="README.html" aria-current="page">文件中心</a> · <a href="project-status.html">專案現況</a> · <a href="project-history.html">專案沿革</a> · <a href="guides/user.html">家人使用</a> · <a href="guides/owner.html">家族管理</a> · <a href="guides/developer.html">開發與部署</a> · <a href="guides/cloudflare-staging.html">Cloudflare 維運</a> · <a href="guides/ci-cd.html">CI/CD</a> · <a href="guides/dependency-security.html">套件安全</a></details></nav>
+  <main id="top">
+<h1 id="label-E8-A8-B1-E6-B0-8F-E5-85-A5-E5-8F-A3-E7-B6-B2-E6-96-87-E4-BB-B6-E4-B8-AD-E5-BF-83">許氏入口網文件中心<span><a href="#label-E8-A8-B1-E6-B0-8F-E5-85-A5-E5-8F-A3-E7-B6-B2-E6-96-87-E4-BB-B6-E4-B8-AD-E5-BF-83">&para;</a> <a href="#top">&uarr;</a></span></h1><details class="toc"><summary>本頁目錄</summary><ul><li><a href="#label-E8-B3-87-E8-A8-8A-E5-8E-BB-E5-93-AA-E8-A3-A1-E6-89-BE">資訊去哪裡找</a></li><li><a href="#label-E6-8E-A5-E6-89-8B-E8-88-87-E6-9B-B4-E6-96-B0-E8-A6-8F-E5-89-87">接手與更新規則</a></li><li><a href="#label-E6-AD-B7-E5-8F-B2-E8-B3-87-E6-96-99-E7-B4-A2-E5-BC-95-EF-BC-88-E4-B8-8D-E6-98-AF-E7-8F-BE-E8-A1-8C-E9-83-A8-E7-BD-B2-E6-8C-87-E4-BB-A4-EF-BC-89">歷史資料索引（不是現行部署指令）</a></li></ul></details>
+<ul><li>
+<p><strong>第一次使用？</strong> <a href="guides/user.html">家人手機圖解</a> 從收驗證碼開始，示範找水塔、查拜拜、換濾芯。</p>
+</li><li>
+<p><strong>負責管帳號？</strong> <a href="guides/owner.html">家族管理者手冊</a> 說明加人、停權、查費用、留副本和排除故障。</p>
+</li><li>
+<p><strong>維護程式或交給 AI？</strong> 先看<a href="project-status.html">專案現況</a>及<a href="guides/developer.html">開發者手冊</a>。歷史紀錄不能代替現行手冊。</p>
+</li></ul>
+
+<h2 id="label-E8-B3-87-E8-A8-8A-E5-8E-BB-E5-93-AA-E8-A3-A1-E6-89-BE">資訊去哪裡找<span><a href="#label-E8-B3-87-E8-A8-8A-E5-8E-BB-E5-93-AA-E8-A3-A1-E6-89-BE">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<table>
+<thead><tr><th scope="col">想找什麼</th><th scope="col">唯一主要來源</th></tr></thead>
+<tbody>
+<tr><td>現在線上是什麼版本？哪些功能還沒上線？</td><td><a href="project-status.html">專案現況與交接</a></td></tr>
+<tr><td>如何記錄同行家人、定期保養、分享照片或加入日曆？</td><td><a href="guides/user.html">家人手冊</a></td></tr>
+<tr><td>要開通哪種角色、確認費用、匯出資料或換人維護？</td><td><a href="guides/owner.html">管理者手冊</a></td></tr>
+<tr><td>怎麼在本機跑？AI 接手、專案設定與還原、程式及資料邊界在哪？</td><td><a href="guides/developer.html">開發者手冊</a></td></tr>
+<tr><td>怎麼建立私人站、管理帳號、備份或還原資料庫？</td><td><a href="guides/cloudflare-staging.html">Cloudflare 隔離站手冊</a></td></tr>
+<tr><td>怎麼修 GitHub 登入、查 CI、發布和回退 Worker？</td><td><a href="guides/ci-cd.html">CI/CD 照做手冊</a></td></tr>
+<tr><td>套件稽核查到什麼、修了哪些工具、還有哪些限制？</td><td><a href="guides/dependency-security.html">套件與 CI 供應鏈安全</a></td></tr>
+<tr><td>為什麼從 .NET／MongoDB 走到 Cloudflare？當時有哪些取捨與風險？</td><td><a href="project-history.html">專案沿革與決策</a></td></tr>
+</tbody>
+</table>
+<h2 id="label-E6-8E-A5-E6-89-8B-E8-88-87-E6-9B-B4-E6-96-B0-E8-A6-8F-E5-89-87">接手與更新規則<span><a href="#label-E6-8E-A5-E6-89-8B-E8-88-87-E6-9B-B4-E6-96-B0-E8-A6-8F-E5-89-87">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<ol><li>
+<p><strong>先定位環境。</strong> 開始前看 <code>git status --short --branch</code>，保留他人未提交變更。需要判斷線上狀態時，用 CI 綁定的 Git SHA、Cloudflare 部署 ID 或實際執行證據；缺證據就標成未驗證。</p>
+</li><li>
+<p><strong>只改主文件。</strong> 操作步驟留在各手冊；功能上線狀態、待辦、驗收證據只更新「專案現況」；設計理由與歷史事件留在「專案沿革」或連結到原始規格。新決策註明日期、狀態與依據，不把討論中的方向寫成承諾。</p>
+</li><li>
+<p><strong>HTML 和 Obsidian 是副本。</strong> Markdown 是原稿，HTML 依 <a href="guides/ci-cd.html">CI/CD 手冊</a>重新產生，不手改。同步 Obsidian 時先比對，保留使用者自己的筆記，不做刪除式同步；同步後按相對路徑比對內容。Obsidian 沒有程式碼與部署設定，開發請回 Git 工作區。</p>
+</li><li>
+<p><strong>文件也是公開邊界。</strong> Git、CI 日誌、簡報和同步清單都不放家人信箱、驗證碼、真實紀錄、備份內容或憑證。沒有驗證的歷史不能補造。</p>
+</li></ol>
+
+<h2 id="label-E6-AD-B7-E5-8F-B2-E8-B3-87-E6-96-99-E7-B4-A2-E5-BC-95-EF-BC-88-E4-B8-8D-E6-98-AF-E7-8F-BE-E8-A1-8C-E9-83-A8-E7-BD-B2-E6-8C-87-E4-BB-A4-EF-BC-89">歷史資料索引（不是現行部署指令）<span><a href="#label-E6-AD-B7-E5-8F-B2-E8-B3-87-E6-96-99-E7-B4-A2-E5-BC-95-EF-BC-88-E4-B8-8D-E6-98-AF-E7-8F-BE-E8-A1-8C-E9-83-A8-E7-BD-B2-E6-8C-87-E4-BB-A4-EF-BC-89">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<ul><li>
+<p>主管簡報：<a href="01-管理摘要.md">管理摘要</a> · <a href="presentation/OPEN-DESIGN.md">Open Design 規格</a> · <a href="presentation/HsuFamily-Enterprise-Readiness.pptx">可編輯 PowerPoint</a>。</p>
+</li><li>
+<p>原版 .NET 稽核：<a href="02-系統與架構全覽.md">架構全覽</a> · <a href="03-安全風險與修復台帳.md">風險修復台帳</a> · <a href="04-部署與維運手冊.md">舊版部署手冊</a> · <a href="05-企業級成熟度與後續路線圖.md">成熟度與路線圖</a>。</p>
+</li><li>
+<p>原始需求與工具證據：<a href="06-對話需求驗收與Skills紀錄.md">對話需求驗收</a> · <a href="07-Skills全面自檢報告.md">Skills 自檢</a>；後續設計與執行計畫見 <a href="project-history.html">專案沿革</a> 的各階段連結。</p>
+</li></ul>
+  </main>
+</body>
+</html>

@@ -6,10 +6,22 @@
   <title>許氏入口網開發與部署手冊</title>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, "PingFang TC", sans-serif; }
-    body { max-width: 48rem; margin: auto; padding: 2rem 1.25rem 4rem; line-height: 1.75; }
-    h1, h2 { line-height: 1.3; }
-    h2 { margin-top: 2rem; border-top: 1px solid GrayText; padding-top: 1rem; }
-    a { text-underline-offset: .2em; }
+    body { max-width: 48rem; margin: auto; padding: 1rem 1.1rem 4rem; line-height: 1.75; overflow-wrap: anywhere; }
+    h1, h2 { line-height: 1.35; text-wrap: balance; }
+    h1 { font-size: clamp(1.45rem, 5vw, 2rem); }
+    h2 { font-size: 1.3rem; margin-top: 2rem; border-top: 1px solid GrayText; padding-top: 1rem; }
+    h1 span, h2 span a:first-child { display: none; }
+    h2 span { font-size: 1rem; margin-left: .5rem; }
+    a { color: light-dark(#155b91, #9bd5ff); text-underline-offset: .2em; }
+    nav a { display: inline-block; padding-block: .42rem; }
+    summary { padding: .6rem .8rem; cursor: pointer; font-weight: 600; }
+    details { background: light-dark(#eef5fa, #192d3d); border-radius: .6rem; margin: .6rem 0; }
+    .toc ul { padding: 0 1rem 1rem 2rem; }
+    .toc a { display: block; padding-block: .35rem; }
+    .example img { display: block; width: min(100%, 390px); height: auto; margin: auto; }
+    [aria-current=page] { font-weight: 700; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { padding: .45rem; border-bottom: 1px solid GrayText; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
     pre { overflow-x: auto; padding: 1rem; border: 1px solid GrayText; border-radius: .5rem; }
     code, tt { overflow-wrap: anywhere; }
     li + li { margin-top: .35rem; }
@@ -17,21 +29,24 @@
   </style>
 </head>
 <body>
-  <nav aria-label="手冊切換"><a href="user.html">家人使用</a> · <a href="developer.html">開發與部署</a> · <a href="cloudflare-staging.html">Cloudflare 實作紀錄</a> · <a href="ci-cd.html">CI/CD</a></nav>
-  <main>
-<h1>許氏入口網開發與部署手冊<span><a href="#label-E8-A8-B1-E6-B0-8F-E5-85-A5-E5-8F-A3-E7-B6-B2-E9-96-8B-E7-99-BC-E8-88-87-E9-83-A8-E7-BD-B2-E6-89-8B-E5-86-8A">&para;</a> <a href="#top">&uarr;</a></span></h1>
+  <nav aria-label="手冊切換"><details><summary>切換手冊</summary><a href="../README.html">文件中心</a> · <a href="../project-status.html">專案現況</a> · <a href="../project-history.html">專案沿革</a> · <a href="user.html">家人使用</a> · <a href="owner.html">家族管理</a> · <a href="developer.html" aria-current="page">開發與部署</a> · <a href="cloudflare-staging.html">Cloudflare 維運</a> · <a href="ci-cd.html">CI/CD</a> · <a href="dependency-security.html">套件安全</a></details></nav>
+  <main id="top">
+<h1 id="label-E8-A8-B1-E6-B0-8F-E5-85-A5-E5-8F-A3-E7-B6-B2-E9-96-8B-E7-99-BC-E8-88-87-E9-83-A8-E7-BD-B2-E6-89-8B-E5-86-8A">許氏入口網開發與部署手冊<span><a href="#label-E8-A8-B1-E6-B0-8F-E5-85-A5-E5-8F-A3-E7-B6-B2-E9-96-8B-E7-99-BC-E8-88-87-E9-83-A8-E7-BD-B2-E6-89-8B-E5-86-8A">&para;</a> <a href="#top">&uarr;</a></span></h1><details class="toc"><summary>本頁目錄</summary><ul><li><a href="#label-E7-A7-81-E4-BA-BA-E5-85-A5-E5-8F-A3-E7-B6-B2-EF-BC-9ACloudflare-EF-BC-8FReact-EF-BC-8BVite">私人入口網：Cloudflare／React＋Vite</a></li><li><a href="#label-E4-BF-9D-E7-95-99-E7-9A-84-E5-9B-9E-E9-80-80-E7-89-88-E6-9C-AC-EF-BC-9ANext.js-EF-BC-8FSupabase">保留的回退版本：Next.js／Supabase</a></li><li><a href="#label-Next.js+-E5-9B-9E-E9-80-80-E7-92-B0-E5-A2-83-E6-AA-A2-E6-9F-A5">Next.js 回退環境檢查</a></li><li><a href="#label-E7-A8-8B-E5-BC-8F-E7-B5-90-E6-A7-8B-E8-88-87-E6-B8-AC-E8-A9-A6">程式結構與測試</a></li></ul></details>
 
-<p><a href="user.html">切換至使用者手冊</a> · <a href="ci-cd.html">CI/CD 照做手冊</a> · <a href="developer.html">瀏覽器版</a></p>
+<p><a href="../README.html">文件中心</a> · <a href="../project-status.html">專案現況</a> · <a href="user.html">家人手冊</a> · <a href="ci-cd.html">CI/CD 照做手冊</a> · <a href="developer.html">瀏覽器版</a></p>
 
-<h2>私人入口網：Cloudflare／React＋Vite<span><a href="#label-E7-A7-81-E4-BA-BA-E5-85-A5-E5-8F-A3-E7-B6-B2-EF-BC-9ACloudflare-EF-BC-8FReact-EF-BC-8BVite">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<h2 id="label-E7-A7-81-E4-BA-BA-E5-85-A5-E5-8F-A3-E7-B6-B2-EF-BC-9ACloudflare-EF-BC-8FReact-EF-BC-8BVite">私人入口網：Cloudflare／React＋Vite<span><a href="#label-E7-A7-81-E4-BA-BA-E5-85-A5-E5-8F-A3-E7-B6-B2-EF-BC-9ACloudflare-EF-BC-8FReact-EF-BC-8BVite">&para;</a> <a href="#top">&uarr;</a></span></h2>
 
-<p>新入口網沿用 React 介面，部署到 <code>workers.dev</code> 可不買網域、不架家用主機。<code>frontend/spa</code> 組裝 React，<code>frontend/src/components/features</code>、<code>hooks</code> 和領域契約供兩個入口共享；<code>frontend/edge</code> 集中驗證 Access、同源及角色後，再存取 D1 和私人 R2。Cloudflare 沒有 PostgreSQL RLS：D1 只透過 Worker binding 存取，不對外公開。讀取與重新開啟頁面用共用資料；管理員編輯或刪除時用版本比對，防止兩人互蓋。這不是即時推播。</p>
+<p>React SPA 與 Worker 同源，瀏覽器只呼叫 <code>/api/hosted</code>。Access 擋在站點前方；Worker 還要獨立驗證 JWT 簽章、issuer、audience，查 D1 使用資格，寫入再檢查來源和管理員角色。D1 不具 PostgreSQL RLS，也不直接提供瀏覽器存取；Worker 是授權邊界。管理員修改與刪除使用版本比對防止互蓋，寫入後重查資料，不做即時推播。</p>
 
-<p>要送出改動、看 GitHub Actions、發布展示版或更新隔離站，請照 <a href="ci-cd.html">CI/CD 照做手冊</a>：工作分支是自動檢查，公開展示由 <code>main</code> 發布，私人站在 CI 綠燈後由維運者手動部署。首次建立環境才使用下面的設定步驟，日常更新不需要重新建庫或放寬白名單。</p>
+<p>送改動、檢查 GitHub Actions、發布展示或更新隔離站，請照 <a href="ci-cd.html">CI/CD 照做手冊</a>。本文描述程式能力，不代表相同功能已部署。</p>
 
-<h3>本機測試（不登入、不部署）<span><a href="#label-E6-9C-AC-E6-A9-9F-E6-B8-AC-E8-A9-A6-EF-BC-88-E4-B8-8D-E7-99-BB-E5-85-A5-E3-80-81-E4-B8-8D-E9-83-A8-E7-BD-B2-EF-BC-89">&para;</a> <a href="#top">&uarr;</a></span></h3>
+<h3 id="label-E6-9C-AC-E6-A9-9F-E6-B8-AC-E8-A9-A6-EF-BC-88-E4-B8-8D-E7-99-BB-E5-85-A5-E3-80-81-E4-B8-8D-E9-83-A8-E7-BD-B2-EF-BC-89">本機測試（不登入、不部署）<span><a href="#label-E6-9C-AC-E6-A9-9F-E6-B8-AC-E8-A9-A6-EF-BC-88-E4-B8-8D-E7-99-BB-E5-85-A5-E3-80-81-E4-B8-8D-E9-83-A8-E7-BD-B2-EF-BC-89">&para;</a> <a href="#top">&uarr;</a></span></h3>
+
+<p>先照 CI/CD 手冊準備 Node.js 22 的最新安全修補與鎖定的 pnpm 版本。根目錄 <code>.nvmrc</code> 指定 CI 的主版本；若已有 nvm，可在根目錄執行 <code>nvm install</code>、<code>nvm use</code>。這個檔案不會自行安裝或切換 Node。下面是啟動 SPA 和本機 D1 的最短路徑。</p>
 
 <pre>cd frontend
+pnpm audit:all
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm lint
 pnpm test
@@ -39,9 +54,42 @@ pnpm check:cloudflare
 pnpm exec wrangler d1 migrations apply DB --local
 pnpm dev:cloudflare</pre>
 
-<p><code>check:cloudflare</code> 只建置 Vite 和檢查 Worker 打包。開啟 Wrangler 顯示的本機網址可查看網頁殼；私人 API 無驗簽設定回 503。沒有可部署的測試身分／驗簽後門。登入和照片的真實服務行為還須雲端驗證；本機測試不構成上線許可。</p>
+<p><code>check:cloudflare</code> 建置 Vite、檢查主題樣式並乾跑 Worker 打包，不會部署。開啟 Wrangler 顯示的本機網址可查看網頁殼；私人 API 無驗簽設定回 503。沒有可部署的測試身分／驗簽後門。本機測試不構成上線許可。</p>
 
-<h3>家用備忘：Cloudflare 專屬<span><a href="#label-E5-AE-B6-E7-94-A8-E5-82-99-E5-BF-98-EF-BC-9ACloudflare+-E5-B0-88-E5-B1-AC">&para;</a> <a href="#top">&uarr;</a></span></h3>
+<p>macOS 若 Vitest 出現 <code>Cannot find native binding</code>，先找最內層錯誤。若是 <code>different Team IDs</code>，用 <code>node -p &quot;process.execPath&quot;</code> 檢查是否誤用桌面程式內建的 Node；改用獨立 Node 22，確認版本後再測。不需關閉簽章保護或刪除鎖檔。</p>
+
+<h3 id="label-AI+-E6-8E-A5-E6-89-8B-E8-88-87-E5-B7-A5-E4-BD-9C-E6-A8-B9-E8-A8-AD-E5-AE-9A">AI 接手與工作樹設定<span><a href="#label-AI+-E6-8E-A5-E6-89-8B-E8-88-87-E5-B7-A5-E4-BD-9C-E6-A8-B9-E8-A8-AD-E5-AE-9A">&para;</a> <a href="#top">&uarr;</a></span></h3>
+
+<p>在原始碼工作區，先看 <code>AGENTS.md</code>；<code>frontend/AGENTS.md</code> 內自動產生的 Next.js 說明只適用於涉及 Next.js 的工作。專案規則和工作流程放在 <code>.agents/rules/</code>、<code>.agents/workflows/</code>。需求明確的小改直接修正並驗證，重大取捨才另做設計。不要把「所有 Skill 都可用」解讀為每次要跑全部流程。</p>
+<table>
+<thead><tr><th scope="col">要處理的工作</th><th scope="col">到哪裡查</th></tr></thead>
+<tbody>
+<tr><td>免登入驗證、手機備忘畫面</td><td><code>dev-start.md</code>、<code>frontend-rules.md</code>，先分清私人 SPA、共用頁、回退版與展示版。</td></tr>
+<tr><td>審查 API 或處理多人衝突</td><td><code>code-review</code>、<code>error-handling</code>，確認身分、角色、來源、版本與錯誤碼。</td></tr>
+<tr><td>跨年拜拜、閏月與小月</td><td><code>lunar-calendar</code>，沿用已測試的換算函式。</td></tr>
+<tr><td>Next.js 回退及靜態展示</td><td><code>nextjs-component</code>。展示建置暫移登入頁和代理檔，不能與其他 Next 建置或開發服務並行。</td></tr>
+</tbody>
+</table>
+<p>如有個人工作樹設定，先用 <code>git check-ignore .codex/config.toml</code> 確認不會提交，另行保管；勿把本機帳號、權限偏好或憑證加入版本庫。接手者的模型、權限及審核政策以各自實際設定為準。</p>
+
+<p>驗證時從本專案新開工作，確認模型、推理及權限；改設定不等於已切換進行中的對話。要還原時，先保留本機檔案，再只移除想還原的欄位，重新開啟並確認繼承值。不要假設全域權限比工作樹更嚴格。沒裝 Codex 也可以照前節建置與測試。</p>
+
+<h3 id="label-E5-AE-B6-E5-BA-AD-E9-A6-96-E9-A0-81-E3-80-81-E6-9C-88-E6-9B-86-E5-92-8C-E8-B3-87-E6-96-99-E6-B5-81-EF-BC-88-E7-A7-81-E4-BA-BA-E7-89-88-EF-BC-89">家庭首頁、月曆和資料流（私人版）<span><a href="#label-E5-AE-B6-E5-BA-AD-E9-A6-96-E9-A0-81-E3-80-81-E6-9C-88-E6-9B-86-E5-92-8C-E8-B3-87-E6-96-99-E6-B5-81-EF-BC-88-E7-A7-81-E4-BA-BA-E7-89-88-EF-BC-89">&para;</a> <a href="#top">&uarr;</a></span></h3>
+<ul><li>
+<p>私人站根路徑 <code>/</code> 由 <code>spa/home.tsx</code>、<code>useFamilyOverview</code> 組合既有查詢。以台北今天為第 0 天：逾期家務、進行中及當天項目歸「今天與待辦」；第 1–7 天含到期家務與所有拜拜；第 8–29 天只列活動、行程、生日。前兩區無拜拜，才另顯示至次年底最近一天的全部規則。定時活動按台北開始時間排序。台北跨日及切回前景會重算日期；單一來源失敗會標示、可重試，不冒充無資料。沒有背景輪詢。</p>
+</li><li>
+<p>搜尋只在送出時查詢。備忘位置依 <code>kind === &#39;household&#39;</code> 和 ID 對照同一登入範圍已載入的備忘清單。讀取失敗、未填或無對應項目時只顯示標題；不顯示內文，不擴充搜尋 API、查詢次數或資料表。家人手冊中的預覽與線上版本差異以<a href="../project-status.html">專案現況</a>為準。</p>
+</li><li>
+<p><code>FamilyCalendar</code>、<code>MonthGrid</code>、<code>AgendaDay</code> 用 <code>family-dates.ts</code> 合併日期，不複製資料。啟用成員才排生日，拜拜依規則、閏月及缺日判定；跨日行程含首尾，定時活動按台北日期。編輯重複活動影響整個系列。同行者從啟用成員挑選，保留當時名字，不連動改寫歷史。</p>
+</li><li>
+<p>定位：<code>/calendar#YYYY-MM-DD</code>、<code>#event-UUID</code>、<code>#worship</code>；行程、成員與備忘用各路徑加 <code>#UUID</code>。行程可用 <code>GET /api/hosted/itineraries/:id</code> 單筆讀取。成員與規則每頁 500 筆，以回應 <code>Portal-Next-Record</code> 接續 <code>?after=</code>，游標重複或超限則明確失敗。</p>
+</li><li>
+<p><code>edge/directory.ts</code>：兩個 POST 都驗同源、Access 與 D1。唯讀也可用 <code>/api/hosted/search</code>（1–80 字、每頁 20、關鍵字不進網址，只回分類、標題、ID 與分頁資訊；停用資料限管理員）。<code>/api/hosted/export</code> 限管理員，按 ID 讀 records／household，每頁 25 筆，含版本、修改時間及處理紀錄，不含帳號、建立者或照片。總計超過 5,000 筆或分頁內容合計超過 16 MiB、任一頁失敗即不建立下載檔。JSON 保留結構，CSV 加 BOM 和公式防護。跨頁非同一時間快照，請暫停編輯；不可取代 SQL 備份。</p>
+</li><li>
+<p><code>DriveText</code> 僅將指定的 HTTPS Drive 檔案／資料夾格式變成連結，不嵌入、不抓圖、不驗雲端權限。<code>calendar-file.ts</code> 在裝置建立單一 .ics：標題及時間、全天結束用次日、私人標記、提前一天顯示提醒。沒有自動寄信、同步或通知送達保證。</p>
+</li></ul>
+
+<h3 id="label-E5-AE-B6-E7-94-A8-E5-82-99-E5-BF-98-EF-BC-9ACloudflare+-E5-B0-88-E5-B1-AC">家用備忘：Cloudflare 專屬<span><a href="#label-E5-AE-B6-E7-94-A8-E5-82-99-E5-BF-98-EF-BC-9ACloudflare+-E5-B0-88-E5-B1-AC">&para;</a> <a href="#top">&uarr;</a></span></h3>
 <ul><li>
 <p>私人 SPA 的 <code>/household</code> 使用 React Query 呼叫 <code>/api/hosted/household</code>，只有核准家人能讀；管理員可以新增、修改或刪除。修改與刪除帶 <code>If-Match</code>，舊版本會回 <code>409</code>；缺少版本回 <code>428</code>。回應禁止共用快取。Next.js／Supabase 回退和 GitHub Pages 不提供此功能。</p>
 </li><li>
@@ -51,75 +99,48 @@ pnpm dev:cloudflare</pre>
 </li><li>
 <p>新版前端讀取備忘時送 <code>Portal-Household-Dates: 1</code>；只有帶標頭的請求才會收到擴充格式，避免舊分頁拒讀未知欄位。Worker 回退時，舊版不回能力標頭，新分頁重新整理後仍可編輯文字。編輯日期時若收到回退後的資料，保留草稿、不會默默丟棄日期。</p>
 </li><li>
-<p>先依<a href="cloudflare-staging.html">隔離站手冊</a>還原演練並核對筆數，再套 <code>0004</code>，最後發布新版 Worker。回退 Worker 保留兩個新欄位與資料，舊畫面不顯示日期；不要刪欄位、刪表或用舊備份覆蓋現有庫。備份要同時包含備忘表和外鍵依賴的 <code>portal_access</code>。</p>
+<p><strong>先備份並在還原副本試套，再對目標 D1 套用 0005，最後發布 Worker。</strong> 新版會讀取 <code>0005_household_maintenance.sql</code> 的 <code>repeat_months</code>（空、1、3、6、12）與 <code>completion_history</code>（預設空陣列）。新版帶 <code>Portal-Household-Maintenance: 1</code>；舊分頁省略週期時不覆蓋它。歷史只供讀取，不接受表單改寫。</p>
+</li><li>
+<p>同源管理員帶 <code>If-Match</code>，向 <code>POST /api/hosted/household/:id</code> 傳 <code>{ "action": "complete", "completedOn": "YYYY-MM-DD" }。只接受台北今天；從完成日起算，月底截短，單次清除到期日；首次保留過往處理日。日期、歷史及版本一起更新，不允許同日重記或超過 240 筆。回退先停寫，保留欄位及資料，見{還原步驟}[cloudflare-staging.md]</code>。</p>
 </li><li>
 <p><code>civil-date.ts</code> 用 <code>Asia/Taipei</code> 取今天，日數運算不讀取瀏覽器時區。備忘期限排序和狀態只在前端計算，沒有排程、推播、R2、Images 或第三方搜尋。拜拜日期用同一個今天取得本年、次年的下一次出現，獨立於查詢年份，沿用原有農曆及閏月規則。</p>
 </li></ul>
 
-<h3>響應式版面與回歸驗收<span><a href="#label-E9-9F-BF-E6-87-89-E5-BC-8F-E7-89-88-E9-9D-A2-E8-88-87-E5-9B-9E-E6-AD-B8-E9-A9-97-E6-94-B6">&para;</a> <a href="#top">&uarr;</a></span></h3>
+<h3 id="label-E9-9F-BF-E6-87-89-E5-BC-8F-E7-89-88-E9-9D-A2-E8-88-87-E5-9B-9E-E6-AD-B8-E9-A9-97-E6-94-B6">響應式版面與回歸驗收<span><a href="#label-E9-9F-BF-E6-87-89-E5-BC-8F-E7-89-88-E9-9D-A2-E8-88-87-E5-9B-9E-E6-AD-B8-E9-A9-97-E6-94-B6">&para;</a> <a href="#top">&uarr;</a></span></h3>
 <ul><li>
-<p><code>frontend/spa/index.html</code> 設定手機視窗；共用 <code>PortalLayout</code> 以 <code>md</code> 斷點切換手機底部導覽和桌面側欄。手機主導覽觸控高度至少 48 CSS px，標示 <code>aria-current</code>，右上選單只放帳號與顯示設定。活動月曆保留七欄，只有月曆區能左右捲，不應讓整頁橫向捲動。</p>
+<p><code>frontend/spa/index.html</code> 設定手機視窗；共用 <code>PortalLayout</code> 以 <code>md</code> 斷點切換手機底部導覽和桌面側欄。手機主導覽觸控高度至少 48 CSS px，標示 <code>aria-current</code>，右上選單只放帳號與顯示設定。私人版五個入口，七欄月曆應在 320 px 同時可見。<code>spa/public/manifest.webmanifest</code> 配合建置產生的兩種圖示，支援主畫面捷徑；不安裝離線快取。</p>
 </li><li>
-<p><code>HostedCalendarViews</code> 先顯示「活動月曆」，「拜拜日期」排第二；<code>HostedCalendarViews.test.tsx</code> 驗證預設檢視、鍵盤焦點順序和雙向切換。這次只調整共用私人頁面，沒有修改 API、資料庫或公開展示版。</p>
+<p><code>HostedCalendarViews</code> 先顯示「活動月曆」，「拜拜日期」排第二；<code>HostedCalendarViews.test.tsx</code> 驗證預設檢視、鍵盤焦點順序和雙向切換。</p>
 </li><li>
-<p>Cloudflare 私人站的行程區間沿用 <code>date</code>／<code>endDate</code>，查詢時以 <code>from</code>／<code>to</code> 對整個可見資料集做包含首尾的重疊篩選，再套用游標。月曆的 <code>GET /api/hosted/agenda</code> 只回傳每筆的來源、識別碼、標題與日期，限六週及 500 筆，授權及禁止共用快取與原 API 相同。寫入原紀錄後失效摘要，不產生月曆副本，不需 D1 遷移。</p>
+<p>日期聯動程式沿用行程 <code>date</code>／<code>endDate</code>，以 <code>from</code>／<code>to</code> 做包含首尾的重疊篩選，再套游標。月曆 <code>GET /api/hosted/agenda</code> 只回傳來源、識別碼、標題與日期；API 限六週及 500 筆，月曆查顯示月份、首頁查 30 天，超量會回 <code>413</code>。同樣驗證身分並禁止共用快取；寫入原紀錄後失效摘要，不產生月曆副本；保養欄位仍須 0005。</p>
 </li><li>
-<p>備忘表單在 320×568、390×844 和 568×320 檢查不橫向溢出，表單本體可捲而按鈕固定在底部。開啟時焦點停在標題，取消時回到觸發按鈕。模擬尺寸可驗證布局，實機鍵盤和日期選擇器仍要另驗。</p>
+<p>備忘表單在 320×568、390×844 和 568×320 檢查不橫向溢出。管理員編輯定期備忘，焦點應停在標題。<strong>從欄位區實際捲到最下方</strong>，確認「保養週期」可點、在固定的「儲存」上方，再取消並確認焦點回到觸發按鈕。捲動容器是 fieldset 外的 div；只測整頁寬度或直接聚焦下拉選單，會漏掉欄位被裁切的情形。實機鍵盤和日期選擇器仍要另驗。</p>
 </li><li>
 <p>在隔離站使用已核准帳號，以 320×568、390×844 的 CSS 視窗尺寸檢查主要頁面與選單，實際換月、搜尋並開啟表單；比較整頁捲動寬度與視窗內容寬度。Safari／Chrome 真機另外測斷點、觸控、地址列、鍵盤遮擋及回到上一頁。</p>
 </li><li>
 <p>行程表單回歸：把視窗切到 568×320，選「歷年行程 → 新增行程」。表單外框須留在視窗內，表單應可獨立上下捲到取消與儲存。空表單按「儲存」只顯示必填錯誤，不新增資料；再按「取消」應可關閉。舊版外框約 <code>-97</code> 到 <code>417</code> px，不可捲；修正版約 <code>16</code> 到 <code>304</code> px，可捲。修正在 <code>features/itineraries/ItineraryDialog</code>，未改共用 shadcn/ui 元件、API 或角色。</p>
 </li></ul>
 
-<h3>目前進度與零額外扣款規則<span><a href="#label-E7-9B-AE-E5-89-8D-E9-80-B2-E5-BA-A6-E8-88-87-E9-9B-B6-E9-A1-8D-E5-A4-96-E6-89-A3-E6-AC-BE-E8-A6-8F-E5-89-87">&para;</a> <a href="#top">&uarr;</a></span></h3>
-
-<p>先看<a href="cloudflare-staging.html">這次實作紀錄與可重做步驟</a>。Workers Free 與測試 D1 已有一個受 Zero Trust Free 保護的固定網址；只允許一個 Cloudflare 帳號，已驗證匿名進不去。隔離站現在沒有正式資料，也不需要灌入假資料才能查看介面。R2 已開通，但本入口網沒有建立桶，也沒有連接 R2 或 Images。下列完整驗收流程含<strong>未獲執行許可的超額計費服務</strong>，不是已完成的清單。零額外扣款是硬限制時，請勿執行其中 R2／Images 連接步驟。</p>
-
-<h3>完整雲端驗收流程（目前只執行免費且已驗證的部分）<span><a href="#label-E5-AE-8C-E6-95-B4-E9-9B-B2-E7-AB-AF-E9-A9-97-E6-94-B6-E6-B5-81-E7-A8-8B-EF-BC-88-E7-9B-AE-E5-89-8D-E5-8F-AA-E5-9F-B7-E8-A1-8C-E5-85-8D-E8-B2-BB-E4-B8-94-E5-B7-B2-E9-A9-97-E8-AD-89-E7-9A-84-E9-83-A8-E5-88-86-EF-BC-89">&para;</a> <a href="#top">&uarr;</a></span></h3>
-<ol><li>
-<p>維運者先在 <code>frontend</code> 執行 <code>pnpm exec wrangler login</code> 完成瀏覽器授權，再用 <code>pnpm exec wrangler whoami</code> 核對帳戶。開啟 Cloudflare Zero Trust Free 與 R2 Standard，若介面要求升級或有額外費用先停。建立<strong>獨立</strong>測試 Worker、D1 資料庫及 R2 桶，命名例如 <code>hsu-family-staging</code>。桶的 Public Development URL（<code>r2.dev</code>）、公開網域通通關閉。正式和測試不得共用 D1、R2 或 Access audience。</p>
-</li><li>
-<p>在 <code>frontend</code> 複製 <code>wrangler.jsonc</code> 為受 Git 忽略的 <code>wrangler.staging.local.jsonc</code>。換成測試 Worker 名稱、D1 名稱、DB 網頁顯示的 UUID 與 R2 名稱；保留 <code>preview_urls: false</code>、<code>run_worker_first</code> 及 Images binding。第一次可用 <code>workers_dev: false</code> 和不設 <code>vars</code> 建立 Worker，不公開路由，API 仍拒絕。先執行本機驗證，再分別執行 <code>pnpm exec wrangler d1 migrations apply DB --remote --config wrangler.staging.local.jsonc</code>、<code>pnpm exec wrangler deploy --config wrangler.staging.local.jsonc</code>。核對終端目標是測試用資源；沒有 Access 前不放資料、不提供網址。</p>
-</li><li>
-<p>在測試 Worker 的 Access 頁選 <code>All traffic</code>，逐一核准測試信箱，不開 <code>Everyone</code>、<code>Bypass</code> 或服務權杖。目前測試站使用 Cloudflare 帳號；未來家人可評估使用 {Email one-time PIN}[https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/]，變更登入方法後要重新驗證身分綁定。Access 政策先套用，再在<strong>測試設定檔</strong>啟用 <code>workers_dev: true</code>、保留 <code>preview_urls: false</code>，先部署不含 <code>vars</code> 的設定。確認無痕瀏覽需要登入後，加入以下 <code>vars</code>，以實際應用替換示範值，重新部署並再次確認未登入無法存取。</p>
-</li></ol>
-
-<pre>&quot;vars&quot;: {
-  &quot;PORTAL_ORIGIN&quot;: &quot;https://hsu-family-staging.example.workers.dev&quot;,
-  &quot;ACCESS_ISSUER&quot;: &quot;https://example-team.cloudflareaccess.com&quot;,
-  &quot;ACCESS_AUDIENCE&quot;: &quot;在 Access 應用程式裡複製的 64 位十六進位 AUD&quot;
-}</pre>
-<ol><li>
-<p>在那個<strong>測試 D1</strong> 的 SQL Console 執行以下示意。UUID 使用 <code>crypto.randomUUID()</code> 產生，信箱改成兩個有權收登入碼的測試信箱、全小寫；Access 白名單也要含這兩個信箱。第一次成功存取會綁定 Access 身分。撤權把 <code>portal_access.active</code> 設為 <code>0</code> 並將信箱移出 Access 白名單；不要刪除有歷史紀錄的帳號。角色只由雲端維運者設定。</p>
-</li></ol>
-
-<pre>INSERT INTO portal_access (id, email, role)
-VALUES (&#39;&lt;管理員 UUID&gt;&#39;, &#39;admin@example.com&#39;, &#39;Admin&#39;),
-       (&#39;&lt;唯讀家人 UUID&gt;&#39;, &#39;reader@example.com&#39;, &#39;User&#39;);</pre>
-<ol><li>
-<p>使用兩個瀏覽器帳號及無痕模式驗收：無登入／未白名單、管理員、唯讀、撤權後開啟既有照片連結、同時修改舊版本、2026／2036 及閏月、手機與深淺主題。測合法 WebP、帶 EXIF/GPS 的 JPEG、假圖片、接近 2 MiB、讀取不快取、重新整理 <code>/members</code> 和 API <code>404</code> 不變網頁。檢查 Cloudflare Worker 指標中最重請求的 CPU 時間與 Images 轉檔是否可在該帳戶免費層工作；未通過不升級也不正式切換。</p>
-</li></ol>
-
-<h3>費用、備份與回復<span><a href="#label-E8-B2-BB-E7-94-A8-E3-80-81-E5-82-99-E4-BB-BD-E8-88-87-E5-9B-9E-E5-BE-A9">&para;</a> <a href="#top">&uarr;</a></span></h3>
+<h3 id="label-E9-9B-B2-E7-AB-AF-E5-BB-BA-E7-BD-AE-E8-88-87-E9-A9-97-E6-94-B6">雲端建置與驗收<span><a href="#label-E9-9B-B2-E7-AB-AF-E5-BB-BA-E7-BD-AE-E8-88-87-E9-A9-97-E6-94-B6">&para;</a> <a href="#top">&uarr;</a></span></h3>
 <ul><li>
-<p><a href="https://developers.cloudflare.com/workers/platform/limits/">Workers Free</a> 10 萬動態請求／天、單次 CPU 10 ms；<a href="https://www.cloudflare.com/plans/zero-trust-services/">Access</a> 免費最多 50 人；<a href="https://developers.cloudflare.com/d1/platform/pricing/">D1</a> 每天 500 萬列讀、10 萬列寫、帳戶總 5 GB（<a href="https://developers.cloudflare.com/d1/platform/limits/">單一資料庫 500 MB</a>）。同時使用受上述請求與資料庫額度限制，沒有另外的同步服務費。</p>
+<p><strong>首次建立、帳號、費用、備份與隔離還原：</strong> 用 <a href="cloudflare-staging.html">Cloudflare 隔離站手冊</a>。正式與隔離環境不共用 D1 或 Access audience；目前不接 R2／Images，也不需要為本專案開通。</p>
 </li><li>
-<p><a href="https://developers.cloudflare.com/r2/pricing/">R2 Standard</a> 每月 10 GB-month、100 萬次 A 類、1,000 萬次 B 類操作免費，超額可收費。這不是零費用硬上限；使用 70% 前就檢查，涵蓋同帳戶其他用途與測試環境。<a href="https://developers.cloudflare.com/images/pricing/">Images</a> 文件列出免費每月 5,000 個不同轉檔，舊版 <a href="https://developers.cloudflare.com/images/tutorials/optimize-user-uploaded-image/">R2 上傳教學</a> 對 binding 仍要求 Paid，必須在實際 Free 帳戶驗證；不能轉檔就拒絕上傳，不存原圖、不自動升級。</p>
+<p><strong>既有站的更新與 Worker 回退：</strong> 用 <a href="ci-cd.html">CI/CD 照做手冊</a>。帳號新增不用重新部署，也不授予 Cloudflare 後台權限。若發現 GitHub 授權失效，照 CI/CD 的登入排查，不跳過發布閘門。</p>
 </li><li>
-<p><a href="https://developers.cloudflare.com/d1/best-practices/import-export-data/">D1 匯出</a> 可使用 <code>pnpm exec wrangler d1 export DB --remote --output &lt;備份檔路徑&gt; --config wrangler.staging.local.jsonc</code>；照片要用 R2 的私有 S3 工具獨立複製、做 SHA-256 清單，不能把 SQL 當成照片備份。停寫後取得一致備份，放在不同位置並加密。從空的隔離 D1／R2 演練還原、核對每筆圖片索引及內容再切換。D1／R2 無跨服務交易；部分失敗後先用管理介面重試，仍未恢復時停寫、比對私有索引與 R2 清單，備份並人工清理，勿直接刪可見圖片。</p>
+<p><strong>改功能時的驗收：</strong> 檢查匿名、未白名單、管理員、唯讀、撤權、同時編輯、重新整理私人頁和 API 404；再跑跨年農曆、閏月、深淺色、手機表單。線上驗收只用核准的隔離資源；不要拿正式家族資料重現問題或復原覆蓋原庫。</p>
 </li><li>
-<p>既有 PostgreSQL SQL 和 MongoDB 離線匯出不能直接套用 D1。搬移前先輸出唯讀備份並核對紀錄、時區、農曆與照片。此分支不會搬既有資料或登入密碼；正式搬移和實際還原需要單獨演練。只讓一個正式站接受寫入，回退先停止新站寫入並保留新站變更做對帳。</p>
+<p><strong>資料可攜與回復：</strong> PostgreSQL SQL 和 MongoDB 匯出不能直接當 D1 遷移。搬移前做唯讀、加密備份，逐項核對筆數、日期、農曆、角色和外部照片權限。照片檔不在 D1 SQL；以供應者的獨立備份及權限清單管理。切換後只留一個正式寫入來源；回退先停寫並保留新站變更供對帳。不複製登入密碼或 Access 工作階段。</p>
 </li></ul>
 
 <p><a href="https://developers.cloudflare.com/workers/framework-guides/web-apps/react/">Cloudflare 官方 React／Vite</a> · <a href="https://developers.cloudflare.com/workers/configuration/cloudflare-access/">Workers Access 設定</a> · <a href="https://developers.cloudflare.com/workers/wrangler/configuration/">Wrangler 設定</a></p>
 
-<h2>保留的回退版本：Next.js／Supabase<span><a href="#label-E4-BF-9D-E7-95-99-E7-9A-84-E5-9B-9E-E9-80-80-E7-89-88-E6-9C-AC-EF-BC-9ANext.js-EF-BC-8FSupabase">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<h2 id="label-E4-BF-9D-E7-95-99-E7-9A-84-E5-9B-9E-E9-80-80-E7-89-88-E6-9C-AC-EF-BC-9ANext.js-EF-BC-8FSupabase">保留的回退版本：Next.js／Supabase<span><a href="#label-E4-BF-9D-E7-95-99-E7-9A-84-E5-9B-9E-E9-80-80-E7-89-88-E6-9C-AC-EF-BC-9ANext.js-EF-BC-8FSupabase">&para;</a> <a href="#top">&uarr;</a></span></h2>
 
 <p>既有私人入口網包含家人登入、農曆拜拜規則、活動月曆、成員、行程搜尋與私人照片。回退只需原有 Next.js 應用程式及 Supabase。更早的執行程式已移出工作分支，可由 Git 提交 <code>5e15500</code> 取回；這不影響既有部署或資料。在隔離雲端驗收、資料核對及還原演練前不可切換正式站。</p>
 
 <p>私人家用可先用 Vercel Hobby 搭配 Supabase Free，不需買網域。Supabase Free 含 500 MB 資料庫與 1 GB 檔案空間，低活動約一週可能暫停。照片、流量與備份仍需管理，免費層不是可用性保證。<a href="https://vercel.com/docs/plans">Vercel 方案</a> · <a href="https://supabase.com/pricing">Supabase 費率</a></p>
 
-<h3>啟動隔離預覽<span><a href="#label-E5-95-9F-E5-8B-95-E9-9A-94-E9-9B-A2-E9-A0-90-E8-A6-BD">&para;</a> <a href="#top">&uarr;</a></span></h3>
+<h3 id="label-E5-95-9F-E5-8B-95-E9-9A-94-E9-9B-A2-E9-A0-90-E8-A6-BD">啟動隔離預覽<span><a href="#label-E5-95-9F-E5-8B-95-E9-9A-94-E9-9B-A2-E9-A0-90-E8-A6-BD">&para;</a> <a href="#top">&uarr;</a></span></h3>
 <ol><li>
 <p>建立獨立的 Supabase 測試專案，只使用虛構資料。在確認專案 ID 後，使用 Supabase CLI 連到該測試專案，先執行 <code>supabase db push --dry-run --remote</code> 核對遷移，再執行 <code>supabase db push --remote</code>。目前由 <code>202611110001_portal_foundation.sql</code> 至 <code>202611120003_calendar_events.sql</code> 共四個遷移。不要混用手動 SQL 及 CLI 重複套用同一批遷移。照片政策需要 Supabase Storage 提供 <code>storage.allow_any_operation</code>。</p>
 </li><li>
@@ -150,15 +171,15 @@ on conflict (singleton) do update set secret = excluded.secret;</pre>
 
 <p>登入與資料使用同源 <code>/api/hosted</code>；API 和 RLS 各自檢查角色。照片走私人桶，伺服器驗證實際格式、縮圖成 WebP 並去除 EXIF 後，才發出限帳號、檔名與期限的上傳憑證。Storage 不與應用資料共用交易；若並行刪除造成殘留物件，普通家人仍讀不到，應在測試專案驗證補償與管理員清理流程。不得用 SQL 刪除 Storage 物件。公開展示版不包含私人 API；私人 API 預設啟用，環境設定缺少時回傳 503，不會回退到舊站。<a href="https://supabase.com/docs/guides/storage/security/access-control">Storage 權限</a></p>
 
-<p>在 <code>frontend</code> 執行 <code>pnpm test</code>、<code>pnpm lint</code>、<code>pnpm audit:prod</code>、<code>pnpm test:csp</code>、<code>pnpm build</code>，另執行 <code>pnpm build:pages</code> 和 <code>pnpm test:pages</code>。RLS 測試使用嵌入式 PostgreSQL；登入和照片測試用真實 SDK 搭配模擬服務。這些測試不能取代託管 Auth 與 Storage 的驗收。</p>
+<p>在 <code>frontend</code> 依 <a href="ci-cd.html">CI/CD 照做手冊</a>跑同一套鎖檔稽核、測試、Lint、Next.js、CSP 和 Pages 檢查。RLS 測試使用嵌入式 PostgreSQL；登入和照片測試用真實 SDK 搭配模擬服務。這些測試不能取代託管 Auth 與 Storage 的驗收。</p>
 
-<h3>搬遷、備份與回復<span><a href="#label-E6-90-AC-E9-81-B7-E3-80-81-E5-82-99-E4-BB-BD-E8-88-87-E5-9B-9E-E5-BE-A9">&para;</a> <a href="#top">&uarr;</a></span></h3>
+<h3 id="label-E6-90-AC-E9-81-B7-E3-80-81-E5-82-99-E4-BB-BD-E8-88-87-E5-9B-9E-E5-BE-A9">搬遷、備份與回復<span><a href="#label-E6-90-AC-E9-81-B7-E3-80-81-E5-82-99-E4-BB-BD-E8-88-87-E5-9B-9E-E5-BE-A9">&para;</a> <a href="#top">&uarr;</a></span></h3>
 
 <p>先用<a href="../superpowers/notes/2026-11-12-legacy-converter.md">離線搬遷與還原手冊</a>轉換假資料，核對成員、行程、月曆、關聯及筆數。工具不搬登入密碼或舊照片；照片與原始檔需另作核對。切換前備份現有 MongoDB、舊照片、Supabase SQL 資料及 Storage 圖片本體，分開加密備份並演練還原。資料庫備份不含 Storage 檔案。<a href="https://supabase.com/docs/guides/platform/backups">Supabase 備份說明</a></p>
 
 <p>正式上線前保留原站與備份；若新站失敗，回到原站並保存新站變更以供對帳。不要讓兩站同時接受正式寫入。正式資料不進預覽環境。</p>
 
-<h2>Next.js 回退環境檢查<span><a href="#label-Next.js+-E5-9B-9E-E9-80-80-E7-92-B0-E5-A2-83-E6-AA-A2-E6-9F-A5">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<h2 id="label-Next.js+-E5-9B-9E-E9-80-80-E7-92-B0-E5-A2-83-E6-AA-A2-E6-9F-A5">Next.js 回退環境檢查<span><a href="#label-Next.js+-E5-9B-9E-E9-80-80-E7-92-B0-E5-A2-83-E6-AA-A2-E6-9F-A5">&para;</a> <a href="#top">&uarr;</a></span></h2>
 <ul><li>
 <p>測試與正式使用不同的 Supabase、Vercel 專案及密鑰。正式 URL 使用固定 HTTPS 網址，家人只需入口網帳號；不要給家人雲端管理團隊權限。</p>
 </li><li>
@@ -167,16 +188,18 @@ on conflict (singleton) do update set secret = excluded.secret;</pre>
 <p>切換前須在隔離環境驗證管理員、家人及撤權的存取，並從獨立備份實際還原資料和圖片。每週及重大更新前重做加密備份；正式資料不可用作測試素材。</p>
 </li></ul>
 
-<h2>程式結構與測試<span><a href="#label-E7-A8-8B-E5-BC-8F-E7-B5-90-E6-A7-8B-E8-88-87-E6-B8-AC-E8-A9-A6">&para;</a> <a href="#top">&uarr;</a></span></h2>
-<ul><li>
-<p><code>frontend/src/app</code>：Next.js 頁面、登入與同源私人 API。</p>
-</li><li>
-<p><code>frontend/src/components/features</code> 和 <code>frontend/src/hooks</code>：介面、表單及 React Query 請求。</p>
-</li><li>
-<p><code>frontend/src/lib/hosted</code>：HTTP 授權、資料契約、PostgreSQL 存取與圖片驗證；<code>supabase/migrations</code> 維護資料表和 RLS。</p>
-</li><li>
-<p>Node.js 22、pnpm 10.33。CI 會跑測試、lint、CSP、正式建置、公開展示靜態檢查、依賴掃描及供應鏈檢查。歷史 .NET 測試不屬於現行發布門檻。</p>
-</li></ul>
+<h2 id="label-E7-A8-8B-E5-BC-8F-E7-B5-90-E6-A7-8B-E8-88-87-E6-B8-AC-E8-A9-A6">程式結構與測試<span><a href="#label-E7-A8-8B-E5-BC-8F-E7-B5-90-E6-A7-8B-E8-88-87-E6-B8-AC-E8-A9-A6">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<table>
+<thead><tr><th scope="col">要改什麼</th><th scope="col">從這裡進入</th></tr></thead>
+<tbody>
+<tr><td>Cloudflare 路由、SPA 組裝與靜態產物</td><td><code>frontend/spa</code>、<code>frontend/vite.spa.config.ts</code>、<code>frontend/wrangler.jsonc</code>；遠端務必另用被忽略的隔離設定。</td></tr>
+<tr><td>介面、表單、快取與請求</td><td><code>frontend/src/components/features</code> 和 <code>frontend/src/hooks</code>；兩個 React 入口共用，不在元件直接 fetch。</td></tr>
+<tr><td>日期規則及輸入契約</td><td><code>frontend/src/lib/hosted</code>；民用日期用台北時區規則，避免用瀏覽器時區解讀日期字串。</td></tr>
+<tr><td>Cloudflare 身分、HTTP、D1</td><td><code>frontend/edge/access.ts</code>、<code>router.ts</code>、<code>http.ts</code>；<code>records.ts</code>、<code>household.ts</code>、<code>agenda.ts</code> 各處理不同資料職責，變更結構才新增 <code>frontend/edge/migrations</code>。</td></tr>
+<tr><td>Next.js 回退、PostgreSQL 與照片契約</td><td><code>frontend/src/app</code>、<code>frontend/src/lib/hosted</code>、<code>supabase/migrations</code>；私人照片合約上限見程式，現行 Cloudflare 隔離站沒有接上傳服務。</td></tr>
+<tr><td>回歸測試與發布檢查</td><td><code>frontend/edge/tests</code>、各功能的 <code>__tests__</code>、<code>.github/workflows</code>；命令與 CI 規則以 <a href="ci-cd.html">CI/CD 手冊</a>為準，歷史 .NET 測試不屬現行門檻。</td></tr>
+</tbody>
+</table>
   </main>
 </body>
 </html>

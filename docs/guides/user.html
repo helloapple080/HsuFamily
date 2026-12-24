@@ -3,13 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>許氏入口網使用者手冊</title>
+  <title>許氏入口網｜家人手機手冊</title>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, "PingFang TC", sans-serif; }
-    body { max-width: 48rem; margin: auto; padding: 2rem 1.25rem 4rem; line-height: 1.75; }
-    h1, h2 { line-height: 1.3; }
-    h2 { margin-top: 2rem; border-top: 1px solid GrayText; padding-top: 1rem; }
-    a { text-underline-offset: .2em; }
+    body { max-width: 48rem; margin: auto; padding: 1rem 1.1rem 4rem; line-height: 1.75; overflow-wrap: anywhere; }
+    h1, h2 { line-height: 1.35; text-wrap: balance; }
+    h1 { font-size: clamp(1.45rem, 5vw, 2rem); }
+    h2 { font-size: 1.3rem; margin-top: 2rem; border-top: 1px solid GrayText; padding-top: 1rem; }
+    h1 span, h2 span a:first-child { display: none; }
+    h2 span { font-size: 1rem; margin-left: .5rem; }
+    a { color: light-dark(#155b91, #9bd5ff); text-underline-offset: .2em; }
+    nav a { display: inline-block; padding-block: .42rem; }
+    summary { padding: .6rem .8rem; cursor: pointer; font-weight: 600; }
+    details { background: light-dark(#eef5fa, #192d3d); border-radius: .6rem; margin: .6rem 0; }
+    .toc ul { padding: 0 1rem 1rem 2rem; }
+    .toc a { display: block; padding-block: .35rem; }
+    .example img { display: block; width: min(100%, 390px); height: auto; margin: auto; }
+    [aria-current=page] { font-weight: 700; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { padding: .45rem; border-bottom: 1px solid GrayText; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
     pre { overflow-x: auto; padding: 1rem; border: 1px solid GrayText; border-radius: .5rem; }
     code, tt { overflow-wrap: anywhere; }
     li + li { margin-top: .35rem; }
@@ -17,65 +29,127 @@
   </style>
 </head>
 <body>
-  <nav aria-label="手冊切換"><a href="user.html">家人使用</a> · <a href="developer.html">開發與部署</a> · <a href="cloudflare-staging.html">Cloudflare 實作紀錄</a> · <a href="ci-cd.html">CI/CD</a></nav>
-  <main>
-<h1>許氏入口網使用者手冊<span><a href="#label-E8-A8-B1-E6-B0-8F-E5-85-A5-E5-8F-A3-E7-B6-B2-E4-BD-BF-E7-94-A8-E8-80-85-E6-89-8B-E5-86-8A">&para;</a> <a href="#top">&uarr;</a></span></h1>
+  <nav aria-label="手冊切換"><details><summary>切換手冊</summary><a href="../README.html">文件中心</a> · <a href="../project-status.html">專案現況</a> · <a href="../project-history.html">專案沿革</a> · <a href="user.html" aria-current="page">家人使用</a> · <a href="owner.html">家族管理</a> · <a href="developer.html">開發與部署</a> · <a href="cloudflare-staging.html">Cloudflare 維運</a> · <a href="ci-cd.html">CI/CD</a> · <a href="dependency-security.html">套件安全</a></details></nav>
+  <main id="top">
+<h1 id="label-E8-A8-B1-E6-B0-8F-E5-85-A5-E5-8F-A3-E7-B6-B2-EF-BD-9C-E5-AE-B6-E4-BA-BA-E6-89-8B-E6-A9-9F-E6-89-8B-E5-86-8A">許氏入口網｜家人手機手冊<span><a href="#label-E8-A8-B1-E6-B0-8F-E5-85-A5-E5-8F-A3-E7-B6-B2-EF-BD-9C-E5-AE-B6-E4-BA-BA-E6-89-8B-E6-A9-9F-E6-89-8B-E5-86-8A">&para;</a> <a href="#top">&uarr;</a></span></h1><details class="toc"><summary>本頁目錄</summary><ul><li><a href="#label-E7-AC-AC-E4-B8-80-E6-AC-A1-E7-99-BB-E5-85-A5">第一次登入</a></li><li><a href="#label-E4-B8-89-E5-88-86-E9-90-98-E4-B8-8A-E6-89-8B-EF-BC-9A-E6-89-BE-E6-B0-B4-E5-A1-94-E3-80-81-E5-8A-A0-E5-85-A5-E4-B8-BB-E7-95-AB-E9-9D-A2">三分鐘上手：找水塔、加入主畫面</a></li><li><a href="#label-E6-9F-A5-E6-9C-88-E6-9B-86-E5-92-8C-E6-8B-9C-E6-8B-9C-E6-97-A5-E6-9C-9F">查月曆和拜拜日期</a></li><li><a href="#label-E6-9F-A5-E6-88-90-E5-93-A1-E5-92-8C-E5-85-B1-E7-94-A8-E8-B3-87-E6-96-99">查成員和共用資料</a></li><li><a href="#label-E5-AE-B6-E7-94-A8-E5-82-99-E5-BF-98-EF-BC-9A-E8-A8-98-E9-8C-84-E4-BD-8D-E7-BD-AE-E3-80-81-E6-8F-9B-E6-BF-BE-E8-8A-AF">家用備忘：記錄位置、換濾芯</a></li><li><a href="#label-E8-81-9A-E9-A4-90-E3-80-81-E8-A1-8C-E7-A8-8B-E3-80-81-E5-82-99-E5-BF-98-E8-A9-B2-E9-81-B8-E5-93-AA-E5-80-8B-EF-BC-9F">聚餐、行程、備忘該選哪個？</a></li><li><a href="#label-E5-88-86-E4-BA-AB-E6-88-96-E6-9F-A5-E7-9C-8B-E7-85-A7-E7-89-87">分享或查看照片</a></li><li><a href="#label-E6-8A-8A-E6-97-A5-E6-9C-9F-E6-94-BE-E9-80-B2-E6-89-8B-E6-A9-9F-E6-97-A5-E6-9B-86-EF-BC-8C-E6-88-96-E6-94-B6+Email+-E6-8F-90-E9-86-92">把日期放進手機日曆，或收 Email 提醒</a></li><li><a href="#label-E6-89-8B-E6-A9-9F-E6-93-8D-E4-BD-9C-E9-81-87-E5-88-B0-E5-95-8F-E9-A1-8C">手機操作遇到問題</a></li></ul></details>
 
-<p><a href="user.html">瀏覽器版</a></p>
+<p><a href="https://hsu-family-staging.helloapple080.workers.dev/">打開家庭網站</a> · <a href="owner.html">管理家人與備份</a> · <a href="user.html">圖文網頁版</a></p>
 
-<p>在管理員發出正式網址和新帳號指引前，請不要把家族資料或照片輸入測試站。</p>
+<h2 id="label-E7-AC-AC-E4-B8-80-E6-AC-A1-E7-99-BB-E5-85-A5">第一次登入<span><a href="#label-E7-AC-AC-E4-B8-80-E6-AC-A1-E7-99-BB-E5-85-A5">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<ol><li>
+<p>打開上方「家庭網站」。請用管理員核准的信箱，不能自行註冊。</p>
+</li><li>
+<p>在 <strong>Email</strong> 填寫信箱，按 <strong>Send login code</strong>（寄驗證碼）。只有管理員指定你用「Cloudflare」時才選它。</p>
+</li><li>
+<p>打開信箱收信，回到剛才的網頁輸入驗證碼。不用另外設定網站密碼，也不要把驗證碼傳給別人。</p>
+</li><li>
+<p>看到底部「首頁、月曆、行程、備忘、成員」就登入成功。若直接看到月曆，按左下「首頁」即可。</p>
+</li></ol>
 
-<h2>家人的日常操作<span><a href="#label-E5-AE-B6-E4-BA-BA-E7-9A-84-E6-97-A5-E5-B8-B8-E6-93-8D-E4-BD-9C">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<p><strong>收不到信？</strong> 先看垃圾郵件、核對信箱，再請管理員查名單。顯示已寄出不代表已獲核准。若看到「尚未核准使用」，先按「切換登入帳號」確認信箱；管理員更新資格後按「重新確認資格」。</p>
 
-<p>管理員會提供入口網網址和登入方式，不能自助註冊。<a href="cloudflare-staging.html">目前的 Cloudflare 隔離測試站</a>只開放給持有人：按「Cloudflare」，使用原本的 Cloudflare 帳號，不會寄一次性登入碼，也不必另設網站密碼。家人請先維持使用原來的入口；若是舊版 Next.js，沿用原本的信箱和入口網密碼。</p>
+<p><strong>開始前請注意：</strong> 尚未收到正式使用通知，請保留原始紀錄，先不要輸入真實家族資料。以下截圖是示範資料，首頁按時間分組和搜尋位置是本機新版預覽；<a href="../project-status.html">哪些已上線？</a></p>
+
+<h2 id="label-E4-B8-89-E5-88-86-E9-90-98-E4-B8-8A-E6-89-8B-EF-BC-9A-E6-89-BE-E6-B0-B4-E5-A1-94-E3-80-81-E5-8A-A0-E5-85-A5-E4-B8-BB-E7-95-AB-E9-9D-A2">三分鐘上手：找水塔、加入主畫面<span><a href="#label-E4-B8-89-E5-88-86-E9-90-98-E4-B8-8A-E6-89-8B-EF-BC-9A-E6-89-BE-E6-B0-B4-E5-A1-94-E3-80-81-E5-8A-A0-E5-85-A5-E4-B8-BB-E7-95-AB-E9-9D-A2">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<ol><li>
+<p><strong>看今天的事。</strong> 首頁有國曆、農曆和提醒。按一筆就能看原紀錄。前一版按家務、活動行程、拜拜、生日分類。新版先列今天、進行中及逾期，再列明天起的 7 天，定時活動顯示台北時間。清單超過四筆按「再看」。</p>
+</li><li>
+<p><strong>找水塔。</strong> 在首頁輸入「水塔」→「搜尋」→ 點對應備忘。新版會列出已填的位置；若找不到，試較短的詞，或到「備忘」依分類找。看完按搜尋框的 × 清除。</p>
+</li><li>
+<p><strong>存到手機。</strong> 先開上方的家庭網站，不要在手冊上操作。iPhone 用 Safari「分享」，Android 用 Chrome 選單 →「加入主畫面」。找不到就加書籤。仍需上網和登入。</p>
+</li></ol>
+
+<details class="example"><summary>看圖：首頁：上方搜尋，下方查看今天的事和接下來七天</summary><img src="images/home.png" alt="首頁：上方搜尋，下方查看今天的事和接下來七天" loading="lazy"></details>
+
+<details class="example"><summary>看圖：找水塔：同名備忘可用一樓、二樓的位置分辨</summary><img src="images/search.png" alt="找水塔：同名備忘可用一樓、二樓的位置分辨" loading="lazy"></details>
+
+<h2 id="label-E6-9F-A5-E6-9C-88-E6-9B-86-E5-92-8C-E6-8B-9C-E6-8B-9C-E6-97-A5-E6-9C-9F">查月曆和拜拜日期<span><a href="#label-E6-9F-A5-E6-9C-88-E6-9B-86-E5-92-8C-E6-8B-9C-E6-8B-9C-E6-97-A5-E6-9C-9F">&para;</a> <a href="#top">&uarr;</a></span></h2>
 <ul><li>
-<p>「行事曆」有兩種檢視。在 Cloudflare 私人測試站，進入行事曆會先開啟「活動月曆」，按右邊的「拜拜日期」即可切換。「活動月曆」依月份顯示家族活動和國農曆日期。「拜拜日期」會先顯示「下一次拜拜」，包含國曆、農曆，以及同一天的所有拜拜項目。想查別年時再改下方「國曆年份」；不會影響上方顯示的下一次日期。</p>
+<p>新版首頁不重複列出一週內的拜拜；若近期沒有，會另外顯示下一次。「之後的安排」接續顯示往後的活動、行程和生日，合計含今天 30 天。</p>
 </li><li>
-<p>管理員：選「新增規則」，設定每年固定農曆月日，或每個農曆月固定一日。也可選擇一般月份、只限閏月或兩者。沒有該日的農曆月份會略過，例如小月沒有三十。每年農曆八月十五的規則只要設定一次，切換到 2026 或 2036 都會自動換算（目前支援西元 1901–2100 年）。</p>
+<p>「月曆」先顯示「活動月曆」。點日期看當天全部活動、行程、到期家務、拜拜和生日；點行程或備忘會開啟原紀錄。管理員可選日期新增活動，修改或刪除重複活動前請留意，會影響整個系列。</p>
 </li><li>
-<p>「家庭成員」可看稱謂、生日及頭像。「歷年行程」可搜尋標題、地點、簡介或標籤。管理員新增或編輯時可填「開始日期」和選填的「結束日期」；單日行程留空即可。</p>
+<p>從「月曆」切換「拜拜日期」。先看下一次拜拜和當天所有項目。修改「國曆年份」只會改查詢範圍。</p>
 </li><li>
-<p>Cloudflare 私人站的「歷年行程」可填「查詢起日」及「查詢迄日」查相交的行程，起迄當天都算；可只填一端，也能和關鍵字一起查。活動月曆的日期有筆數時，點日期便可在月曆下方查看當天的行程與到期家務；跨日的行程會計入每一天。不必再手動新增同一筆活動。</p>
+<p>管理員設定中秋：按「新增規則」→ 填名稱 → 選「每年農曆 8 月」→ 農曆日填 15 → 核對閏月處理 →「儲存規則」。設定一次即可，改查 2036 年也會換算。若每月都要拜，選「每個農曆月」。支援 1901–2100 年；月份沒有該日就略過，例如小月沒有三十。</p>
+</li></ul>
+
+<details class="example"><summary>看圖：拜拜日期：查看下次拜拜、年份與新增規則入口</summary><img src="images/worship.png" alt="拜拜日期：查看下次拜拜、年份與新增規則入口" loading="lazy"></details>
+
+<details class="example"><summary>看圖：規則範例：每年八月十五，只用一般月份，填妥後儲存規則</summary><img src="images/rule.png" alt="規則範例：每年八月十五，只用一般月份，填妥後儲存規則" loading="lazy"></details>
+
+<h2 id="label-E6-9F-A5-E6-88-90-E5-93-A1-E5-92-8C-E5-85-B1-E7-94-A8-E8-B3-87-E6-96-99">查成員和共用資料<span><a href="#label-E6-9F-A5-E6-88-90-E5-93-A1-E5-92-8C-E5-85-B1-E7-94-A8-E8-B3-87-E6-96-99">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<ul><li>
+<p>「成員」可查家人、稱謂及生日。要讓生日出現在月曆，請確認成員已啟用，且有填生日。國曆、農曆分別按設定換算。</p>
 </li><li>
-<p>管理員先新增一筆紀錄，儲存後再打開「頭像」或「照片」上傳。頭像 1 張，行程和簡式拜拜規則各 5 張。支援 2 MiB 以下的靜態 JPEG、PNG 或 WebP；手機若存為 HEIC，請先轉成 JPEG。要刪除帶照片的紀錄，請先移除照片。</p>
-</li><li>
-<p>照片只讓核准家人查看，沒有公開分享網址。可從選單切換淺色、深色或跟隨系統。使用共用手機或電腦時，記得登出。</p>
+<p>右上角齒輪「帳號與顯示設定」可選淺色、深色、跟隨系統或登出。用共用裝置時，離開前記得登出。</p>
 </li><li>
 <p>新版多人共用資料，更新後重新查詢；沒有即時推播。若提示別人改過這筆，先保留你的草稿，核對新內容後再存，不要直接覆蓋。</p>
 </li></ul>
 
-<h2>家用備忘：記錄設備與店務<span><a href="#label-E5-AE-B6-E7-94-A8-E5-82-99-E5-BF-98-EF-BC-9A-E8-A8-98-E9-8C-84-E8-A8-AD-E5-82-99-E8-88-87-E5-BA-97-E5-8B-99">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<h2 id="label-E5-AE-B6-E7-94-A8-E5-82-99-E5-BF-98-EF-BC-9A-E8-A8-98-E9-8C-84-E4-BD-8D-E7-BD-AE-E3-80-81-E6-8F-9B-E6-BF-BE-E8-8A-AF">家用備忘：記錄位置、換濾芯<span><a href="#label-E5-AE-B6-E7-94-A8-E5-82-99-E5-BF-98-EF-BC-9A-E8-A8-98-E9-8C-84-E4-BD-8D-E7-BD-AE-E3-80-81-E6-8F-9B-E6-BF-BE-E8-8A-AF">&para;</a> <a href="#top">&uarr;</a></span></h2>
 
-<p>這是 Cloudflare 私人入口的功能；公開展示與舊版入口不提供。新頁面從空白開始，不會自動載入範例或搬入其他資料。</p>
+<p>想查資料就按底部「備忘」。所有核准家人都看得到全部備忘，請勿填寫門鎖密碼、驗證碼等私密內容。只有管理員可以新增、編輯、完成和刪除。</p>
 <ol><li>
-<p>從導覽選「家用備忘」。管理員按「新增備忘」，選供水、店務、設備或其他，填標題、位置（選填）和說明後按「儲存」。例如水塔開關的位置和關閉步驟、濾水器型號與換芯方式、店的營業時間。說明最多 2,000 字，整區最多 200 筆，不支援附件。</p>
+<p>管理員按「新增備忘」，選供水、店務、設備或其他，填標題、位置（選填）和說明。例如標題「水塔開關」、位置「二樓後陽台」。說明最多 2,000 字，整區最多 200 筆，不支援附件。</p>
 </li><li>
-<p>要記錄保養時，可填「上次處理日」和「下次到期日」，例如上次換濾芯的日子和下次要換的日子。兩欄都可留空；兩欄都有填時，到期日不得早於上次處理日。有到期日的備忘會排在上面、在活動月曆的到期當天看得到，並依台北日期在備忘頁標示「已逾期」、「今天到期」或「7 天內到期」。未填到期日的只留在備忘頁。只在站內顯示，不寄信、不推播，也不會自動順延。</p>
+<p>只記位置，略過日期直接按「儲存」。記換濾芯，往下滑到「下次到期日」，填第一次提醒日期，選「保養週期」再儲存。可選每月、每 3 個月、每 6 個月、每年。只提醒一次就選「不重複」。若填「上次處理日」，到期日不可比它早。</p>
 </li><li>
-<p>家人可在「搜尋備忘」輸入關鍵字，也可用「篩選分類」縮小範圍。核准家人可查看全部備忘，只有管理員可編輯、刪除；刪除前會確認。多人同時編輯時，畫面會提示衝突並保留草稿。</p>
+<p>換完當天按「完成」，核對預計下次日期，再按「確認完成」。只能記台北今天，不能補登昨天。每月保養若在 1 月 31 日完成，下次會排到 2 月最後一天。單次事項完成後會清除到期日，保留備忘。沒按完成會留在待辦。</p>
 </li><li>
-<p>請勿記錄密碼、門鎖密碼、驗證碼或其他不應與全部家人共享的資訊。隔離站只做驗收，正式資料等管理員發出可用的私人正式網址再填。正式使用不需要先建立假資料。</p>
+<p>同一天不重複登記。只改日期不會改寫處理紀錄；每筆至多保留 240 個處理日期，滿了不覆蓋舊紀錄，請先匯出並另開新備忘。</p>
+</li><li>
+<p>從「搜尋備忘」輸入關鍵字，配合分類與到期狀態縮小範圍。多人同時修改會提示衝突並保留草稿。刪除會連同處理紀錄一併移除，確認前請核對。</p>
 </li></ol>
 
-<h2>用手機瀏覽<span><a href="#label-E7-94-A8-E6-89-8B-E6-A9-9F-E7-80-8F-E8-A6-BD">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<details class="example"><summary>看圖：新增備忘：位置單獨填，方便家人分辨同名設備</summary><img src="images/new-note.png" alt="新增備忘：位置單獨填，方便家人分辨同名設備" loading="lazy"></details>
+
+<details class="example"><summary>看圖：保養設定：往下捲動，填下次到期日，選每六個月，再按儲存</summary><img src="images/set-cycle.png" alt="保養設定：往下捲動，填下次到期日，選每六個月，再按儲存" loading="lazy"></details>
+
+<details class="example"><summary>看圖：登記完成：先核對台北日期和新到期日，不正確就取消</summary><img src="images/complete.png" alt="登記完成：先核對台北日期和新到期日，不正確就取消" loading="lazy"></details>
+
+<h2 id="label-E8-81-9A-E9-A4-90-E3-80-81-E8-A1-8C-E7-A8-8B-E3-80-81-E5-82-99-E5-BF-98-E8-A9-B2-E9-81-B8-E5-93-AA-E5-80-8B-EF-BC-9F">聚餐、行程、備忘該選哪個？<span><a href="#label-E8-81-9A-E9-A4-90-E3-80-81-E8-A1-8C-E7-A8-8B-E3-80-81-E5-82-99-E5-BF-98-E8-A9-B2-E9-81-B8-E5-93-AA-E5-80-8B-EF-BC-9F">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>約一頓飯用「月曆」→ 點當天 →「新增」。要記出遊地點和同行者用「行程」→「新增行程」。要定期換濾芯用「備忘」。每件事記一次就好。</p>
 <ol><li>
-<p>用手機瀏覽器開管理員給的網址，不用安裝 App。登入後，直接從底部切換「行事曆」、「家庭成員」、「歷年行程」或 Cloudflare 私人入口的「家用備忘」。目前所在頁會高亮。要切換主題或登出，再點右上角「帳號與顯示設定」。</p>
+<p>新增或編輯行程時填「開始日期」，跨日才填「結束日期」。查詢可填起日、迄日或其中一端，再搭配關鍵字；只要行程有一天和查詢區間重疊，就會找到。 管理員可搜尋、勾選同行家人。已存的名字保留當時寫法，不會因成員改名或停用而改掉。未記錄參加者不等於零人。</p>
 </li><li>
-<p>切到「活動月曆」時，如果看不到最右邊的日期，在月曆格子裡左右滑；其他區塊維持正常上下捲動。</p>
-</li><li>
-<p>手機的備忘表單從下方開啟，不會立即跳出鍵盤；需要填寫時再點欄位。表單內容可以上下滑，「取消」和「儲存」留在底部。其他功能的表單如果較長，可在視窗內上下滑。看不到新增或編輯按鈕時，可能是帳號只有查看權限。</p>
+<p>家用備忘填「下次到期日」才會出現在當天；未填的只留在備忘頁。活動月曆點有筆數的日期，下方可看當天的行程與到期家務。跨日行程會出現在每一天，不用重登。</p>
 </li></ol>
 
-<p>Chrome 已用 320×568、390×844、568×320 模擬手機，驗證底部導覽與備忘表單。iPhone Safari 與 Android Chrome 的實機鍵盤、登入及選照片仍待驗收。隔離站不放真實照片或備忘，現階段也未開放照片上傳。</p>
+<h2 id="label-E5-88-86-E4-BA-AB-E6-88-96-E6-9F-A5-E7-9C-8B-E7-85-A7-E7-89-87">分享或查看照片<span><a href="#label-E5-88-86-E4-BA-AB-E6-88-96-E6-9F-A5-E7-9C-8B-E7-85-A7-E7-89-87">&para;</a> <a href="#top">&uarr;</a></span></h2>
 
-<h2>登入或資料顯示異常<span><a href="#label-E7-99-BB-E5-85-A5-E6-88-96-E8-B3-87-E6-96-99-E9-A1-AF-E7-A4-BA-E7-95-B0-E5-B8-B8">&para;</a> <a href="#top">&uarr;</a></span></h2>
+<p>網站不直接上傳或預覽照片。看照片時，點說明中的「開啟雲端硬碟檔案」或資料夾連結。登入家庭網站不代表自動取得照片權限。</p>
+
+<details class="example"><summary>看圖：照片入口：選到二樓水塔後，按開啟雲端硬碟檔案</summary><img src="images/drive.png" alt="照片入口：選到二樓水塔後，按開啟雲端硬碟檔案" loading="lazy"></details>
+<ol><li>
+<p>正式使用時，由照片持有人在 Google Drive 上傳，開「共用」，將「一般存取權」設為「受限制」，只加入需要看的 Google 帳號並給「檢視者」權限。不要選「知道連結的任何人」。</p>
+</li><li>
+<p>把標準 Drive 檔案或資料夾連結貼進備忘說明、行程簡介、活動說明或拜拜備註。新版可點支援的連結另開；其他格式僅顯示文字。看到「要求存取權」先核對 Google 帳號。入口網不能自動判斷連結是否公開，也不會複製或預覽照片。</p>
+</li><li>
+<p>不再分享時，要到 Drive 移除權限；只刪入口網的連結不會撤權。另確認資料夾沒有上一層繼承的過寬權限。詳見 <a href="https://support.google.com/drive/answer/7166529?hl=zh-Hant">Google Drive 共用說明</a>。</p>
+</li></ol>
+
+<h2 id="label-E6-8A-8A-E6-97-A5-E6-9C-9F-E6-94-BE-E9-80-B2-E6-89-8B-E6-A9-9F-E6-97-A5-E6-9B-86-EF-BC-8C-E6-88-96-E6-94-B6+Email+-E6-8F-90-E9-86-92">把日期放進手機日曆，或收 Email 提醒<span><a href="#label-E6-8A-8A-E6-97-A5-E6-9C-9F-E6-94-BE-E9-80-B2-E6-89-8B-E6-A9-9F-E6-97-A5-E6-9B-86-EF-BC-8C-E6-88-96-E6-94-B6+Email+-E6-8F-90-E9-86-92">&para;</a> <a href="#top">&uarr;</a></span></h2>
+
+<p>看到「加入日曆」時，點一下下載 .ics 檔，用自己的日曆開啟並儲存；若手機只下載檔案，改用日曆的匯入功能。檔案有標題和日期，請選私人日曆。它會建議提前一天提醒，但是否採用由日曆決定，匯入後請核對。這是單次複本，改期或保養完成不會自動更新，重複匯入可能產生兩筆。</p>
+
+<p>不用等入口網更新。想提醒自己換濾芯，可在電腦開 <a href="https://calendar.google.com/">Google 日曆</a>，用自己的帳號在到期日建立活動。在「通知」選「電子郵件」，例如設定提前 3 天，再儲存。只寫必要摘要，別放設備位置、私密備忘或憑證。通知只對自己的 Google 帳號生效；其他家人各自設定。備忘改期或完成後，也要手動調整或刪除日曆活動。入口網不會代寄 Email 或同步 Google 日曆。<a href="https://support.google.com/calendar/answer/37242?hl=zh-Hant">Google 日曆通知說明</a></p>
+
+<h2 id="label-E6-89-8B-E6-A9-9F-E6-93-8D-E4-BD-9C-E9-81-87-E5-88-B0-E5-95-8F-E9-A1-8C">手機操作遇到問題<span><a href="#label-E6-89-8B-E6-A9-9F-E6-93-8D-E4-BD-9C-E9-81-87-E5-88-B0-E5-95-8F-E9-A1-8C">&para;</a> <a href="#top">&uarr;</a></span></h2>
 <ul><li>
-<p>測試站顯示無法登入時，確認選的是核准的 Cloudflare 帳號；其他帳號目前不能使用。舊版忘記密碼請找家族管理員。</p>
+<p><strong>找不到新增按鈕：</strong> 可能只有查看權限。請管理員協助。</p>
 </li><li>
-<p>資料未更新時先重新整理。仍有問題可回報網址、頁面與時間，不要附上密碼或私人照片。</p>
+<p><strong>月曆看不到行程：</strong> 點選日期後往下看。若沒有「結束日期」或「保養週期」，先重新整理並核對<a href="../project-status.html">目前版本</a>，不必重新建立資料。</p>
 </li><li>
-<p><a href="https://helloapple080.github.io/HsuFamily/">公開展示</a> 可先熟悉介面，使用假資料，不能登入或儲存變更。</p>
+<p><strong>填表時看不到下面的欄位：</strong> 在表單中間往上滑。備忘表單底部固定保留「取消」和「儲存」。點選欄位才會叫出鍵盤。</p>
+</li><li>
+<p><strong>看到資料不完整：</strong> 按「重試」，別把載入失敗當成沒有資料。仍有問題只回報頁面、時間、錯誤文字，不要傳密碼、驗證碼或私人照片。</p>
+</li><li>
+<p><strong>登入不了：</strong> 請確認是管理員給的家庭網址。<a href="https://helloapple080.github.io/HsuFamily/">公開展示</a> 只有示範資料，不能登入或儲存。</p>
 </li></ul>
+
+<p><a href="owner.html">管理登入、匯出及完整備份請看家族管理者手冊</a> · <a href="../README.html">回文件中心</a></p>
   </main>
 </body>
 </html>

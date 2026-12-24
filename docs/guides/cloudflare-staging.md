@@ -1,16 +1,16 @@
 # 許氏入口網 Cloudflare 測試站：操作紀錄與零扣款檢查
 
-2026-11-16 起（台北時間） · 測試站初版 `a2c2761` · [開發者手冊](developer.md) · [家人手冊](user.md) · [CI/CD 照做手冊](ci-cd.md)
+測試站初版 `a2c2761` · [專案現況](../project-status.md) · [開發者手冊](developer.md) · [家人手冊](user.md) · [CI/CD 照做手冊](ci-cd.md)
 
-## 結論先看
+## 先選要做的事
 
-[開啟 Cloudflare 私人測試站](https://hsu-family-staging.helloapple080.workers.dev/) → 按 **Cloudflare** → 使用原本的 Cloudflare 帳號。沒有另設網站密碼，不寄一次性登入碼，不開放註冊；目前只有持有人能登入。測試站連的是雲端 D1，未搬入正式資料，原先的演練紀錄已不在；不需要重新灌假資料才能查看介面。請勿輸入正式資料或照片；正式站、MongoDB、既有照片未動。
+此頁負責建站、管理 Access 帳號、費用和 D1 備份／還原。「實際做了什麼」是按時間保留的操作日誌，不要照日期重跑。家人登入去[家人手冊](user.md)，單純更新網站去 [CI/CD 手冊](ci-cd.md)；核對今天的帳號驗收或生效版本去[專案現況](../project-status.md)。
 
 ## 實際做了什麼
 
 1. **準備程式。** 沿用 React 介面，改由 Vite 建置；Worker 分開管登入、權限與資料。保留 Next.js／Supabase 回退和 GitHub Pages 假資料展示。程式在 `codex/cloudflare-react`；[GitHub CI](https://github.com/helloapple080/HsuFamily/actions/runs/43775310531) 已通過。
 2. **授權 CLI。** 我啟動 Wrangler，你在 Cloudflare 瀏覽器按允許。第一次交換憑證逾時；查到 IPv6 不通，IPv4 能連線，改用 IPv4 優先後重新授權成功。`wrangler whoami` 已確認登入；文件不公開信箱、權杖、帳戶編號或資料庫 UUID。
-3. **檢查費用。** 後台 Workers plans 顯示 Free 是目前方案；R2 Overview 顯示已開通，但沒有桶，使用量為零。這次沒有升級、購買網域、建 R2 桶或開 Images；部署後再查看 R2，當期應計費金額仍顯示 US$0.00。
+3. **檢查費用。** 核對 Workers Free，及網站未綁定 R2、Images。本次沒有升級或購買網域。
 4. **驗證本機建置。** 用 `pnpm check:cloudflare` 做 Vite 建置和部署乾跑，再執行 `pnpm test`。148 項通過，含權限、農曆、照片驗證和競爭寫入。本機照片測試不等於雲端照片驗收。
 5. **建立隔離資料庫。** 確認雲端沒有同名 D1 後建立 `hsu-family-staging`（亞太區）；兩個遷移 `0001_portal.sql`、`0002_photos.sql` 均成功。雖已有照片資料表，但沒有 R2 綁定或照片。
 6. **上傳 Worker。** 用 Git 忽略的 `wrangler.staging.local.jsonc` 乾跑，確認只連測試 D1，再用相同設定部署。不開 `workers.dev`、預覽網址、網域或排程。Cloudflare 回報 `No targets deployed`：程式已上傳，沒有對外網址。
@@ -30,10 +30,71 @@
 20. **發布並重驗隔離站（2026-11-18）。** `a8c6fe5` 的 [CI](https://github.com/helloapple080/HsuFamily/actions/runs/44338929496) 通過後，確認沒有待套遷移，只發布隔離 Worker。舊版 `e862d426…` → 新版 `fb8f7f0f…`，新版承接 100% 流量。部署後匿名首頁、身分與拜拜 API 仍回 `302`；管理員重開後可看到假拜拜日期、桌面頁籤底色與手機選單。沒變更 D1、Access 白名單、正式站或費用方案；這仍是瀏覽器尺寸驗收。
 21. **部署家用備忘（2026-11-19）。** `100bf80` 的 [CI](https://github.com/helloapple080/HsuFamily/actions/runs/44343814555) 通過；先匯出隔離 D1 並在新 SQLite 成功還原、核對完整性和外鍵，再只套用 `0003_household_notes.sql`。遷移後再次匯出並還原；停用帳號／拜拜規則／照片／備忘筆數為 `1 / 1 / 0 / 0`。隔離 Worker `fb8f7f0f…` → `db82dcf4…`，新版承接 100% 流量。匿名首頁、備忘頁與 API 各回 `302`；核准管理員能讀既有拜拜規則，並可開啟、取消手機尺寸下的備忘表單。備忘沒有寫入範例；正式資料、Access 白名單與費用方案不變。唯讀家人和寫入衝突已在本機跑過，尚未用另一個真實帳號驗收。
 22. **部署手機導覽、下一次拜拜與備忘日期（2026-11-19）。** `e09ccab` 的 [CI](https://github.com/helloapple080/HsuFamily/actions/runs/44351620775) 通過，本機 163 項測試。隔離 D1 匯出後在本機還原成功；在還原副本加入一筆版本 4 的測試備忘後試套 `0004`，原文字和版本不變，兩個日期預設為空。遠端只套 `0004_household_dates.sql`，套用前後帳號／紀錄／照片／備忘總筆數同為 `2 / 0 / 0 / 0`，只有原先一位啟用管理員。隔離 Worker `db82dcf4…` → `c156f8c6…`，承接 100% 流量。匿名首頁、備忘頁和備忘 API 都回 `302`；管理員以 390×844 開啟備忘、確認兩個日期欄並取消，沒有寫入。沒有改 Access、R2、Images、費用方案、`main` 或正式站。iPhone、Android 實機及第二位核准家人尚未驗收。
+23. **新增入口網管理員（2026-11-27）。** 核對 Access 精確信箱，再查 D1 角色、啟用與身分綁定。兩者都要符合，不需要 Cloudflare 後台權限。
+24. **排查無法登入（2026-11-27，唯讀）。** 若 Cloudflare 登入方式限制為帳戶成員，名單有放行也不表示家人可登入。檢查登入提供者與應用政策是否相符，不應為登入家族網站授予後台權限。
+
+25. **啟用電郵驗證碼（2026-11-27）。** 保留原登入方式，另設精確信箱與 One-time PIN 政策，只套用在這個入口網。若政策頁看不到新增的登入方式，先重新載入再確認。
+
+### 電郵驗證碼登入：現行設定
+
+- [Cloudflare 電郵一次性驗證碼](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)讓指定信箱自行收碼，沿用同一站點及 D1 角色。信箱須能收信，建議啟用多因素驗證。
+- 維護時確認應用只選擇指定的登入提供者，並用未登入瀏覽器確認 **Cloudflare** 與 **Email / Send login code** 入口。身分及真人權限驗收範圍見[專案現況](../project-status.md)。
+- 若需回復，先把入口網可用提供者改回僅 Cloudflare，從應用移除專用驗證碼政策，再用未登入瀏覽器確認驗證碼欄位消失。若要立即撤銷特定帳號的進站資格，先在 D1 停用該帳號，以阻擋仍持有有效登入工作階段的 API 請求。保留原管理員及 D1 歷史紀錄。
+
+### 新增唯讀家人或管理員
+
+先看[家族管理者手冊](owner.md)選角色，確認免費席次。以下共用登入流程，**一般家人停在 User**。只有另經核准的家族管理員才升為 Admin。請逐段執行，不能把整頁貼進資料庫。
+
+1. **確認對象和環境。** 取得對方實際用來登入的完整信箱（照其正式拼寫，寫入 D1 時用小寫），使用 One-time PIN 時對方須能收信。只操作 `hsu-family-staging` 測試站與同名 D1。入口網 `Admin` 可修改家族紀錄，不等於 Cloudflare 後台管理員；不用共用帳號、密碼或驗證碼。
+2. **放行指定信箱。** 到 Cloudflare 後台 → Zero Trust → Access controls → Applications。保留原管理員的 Cloudflare 專用政策；另建 `Allow → Include → Emails` 精確比對要收碼的信箱，並加 `Require → Login Methods → One-time PIN`，只綁到測試站。儲存後重開應用核對。不要用整個信箱網域、`Everyone` 或 `Bypass`。
+3. **設定入口網角色。** 到同名 D1 → Console，先執行下方 SELECT。查無紀錄才用 INSERT，先在本機用 `uuidgen` 產生 UUID 並轉成小寫。已存在的帳號不重建；停用或角色與預期不符時先核對原因。不要手填或清除 `access_subject`。
+4. **分開驗證設定和登入。** 重查只有一列、角色符合核准內容且 `active = 1`。請本人按[家人手冊](user.md)登入，再核對 `linked = 1`。唯讀應能查月曆但不能編輯或匯出；管理員應能看到「匯出家庭資料」。不必寫入測試資料。畫面檢查不能取代隔離環境的 API 拒寫測試。
+5. **需要回復時。** 只撤銷管理員權限：保留允許登入的資格，把角色改回 `User`。要完全撤銷進站資格：先把目標帳號 `active` 設成 `0`，再移除該信箱的 Access 放行規則；保留帳號及歷史紀錄，不影響原管理員。重查設定，在隔離站用該帳號驗證無法讀寫；若只降權，則驗證仍可讀、不可寫。
+
+下列 SQL 為範例。每次只貼需要的那一段，將 `second-admin@example.com` 換成經核准的信箱；不要執行整段。
+
+```sql
+-- 變更前後都查；只回傳角色、啟用和綁定狀態，不顯示身分值。
+SELECT role, active, access_subject IS NOT NULL AS linked
+FROM portal_access
+WHERE email = 'second-admin@example.com';
+
+```
+
+查無紀錄才新增。唯讀家人執行下段後，回到第 4 步驗證，不做升權。
+
+```sql
+INSERT INTO portal_access (id, email, role, active)
+VALUES ('<新的小寫 UUID>', 'second-admin@example.com', 'User', 1)
+ON CONFLICT(email) DO NOTHING;
+```
+
+僅限已核准升為管理員的啟用帳號。執行後重查並由本人重新登入：
+
+```sql
+UPDATE portal_access SET role = 'Admin'
+WHERE email = 'second-admin@example.com' AND role = 'User' AND active = 1;
+```
+
+這次 D1 操作用的不是網頁 Console，而是在 `frontend` 用已安裝的 Wrangler。`pnpm exec` 卡在非互動式套件檢查，改用既有執行檔完成，無須重裝相依套件。若遇到同樣狀況，可用下列唯讀指令驗證；`--remote` 會查雲端，務必核對指定的設定檔確實指向測試站。
+
+```sh
+NODE_OPTIONS=--dns-result-order=ipv4first ./node_modules/.bin/wrangler \
+  d1 execute DB --remote --config wrangler.staging.local.jsonc --json \
+  --command "SELECT role, active, access_subject IS NOT NULL AS linked FROM portal_access WHERE email = 'second-admin@example.com';"
+```
+
+這是帳號設定，不用重跑 CI、資料庫遷移或部署。記錄日期、環境、角色前後差異、查核結果與待辦即可，不記真實信箱、Access 身分值或憑證。
+
+## 日常發布與零額外費用
+
+已建好的私人站直接走 [CI/CD 第 4 節](ci-cd.md)，不要重做初始建站。每次發布前在 `frontend` 執行 `pnpm check:free`：只接受現有私人站、受保護的 workers.dev 設定形狀、停用預覽網址、靜態檔與單一 D1；拒絕額外服務、路由、排程或環境覆寫。檢查只讀本機檔案，不會替你確認 Access 政策、帳號、D1 ID、帳單或剩餘額度。沒有檔案、設定不符、帳戶額度不明或可能收費時都停下，不自動升級。首次建站未開網址的中間設定不適用此檢查。
+
+注意：一般 `pnpm check:cloudflare` 是本機模擬，可能列出 R2 與 Images；絕不能將共用設定部署到雲端。私人站只用受控 Drive 連結與裝置端日曆檔。Drive 容量由持有人自行管理，空間不足時先整理或只記文字。
 
 ## 怎麼重做（維運者）
 
-以下在專案的 `frontend` 資料夾操作；`--remote` 代表會改動或讀取雲端，不能用在正式站。這次已做過，只有換電腦、重建測試環境或演練才需要重跑。
+以下在專案的 `frontend` 資料夾操作；`--remote` 會讀或改雲端，不能用正式站做演練。換電腦時重建本機設定即可；**不要**重建已存在的資料庫、重套既有遷移或重灌範例。
 
 ```sh
 # 若登入逾時，僅在此終端優先使用已驗證可連線的 IPv4。
@@ -52,38 +113,73 @@ pnpm exec wrangler d1 create hsu-family-staging --location apac
 ```sh
 git check-ignore wrangler.staging.local.jsonc
 pnpm exec wrangler deploy --dry-run --config wrangler.staging.local.jsonc
-pnpm exec wrangler d1 migrations apply DB --remote --config wrangler.staging.local.jsonc
-pnpm exec wrangler deploy --config wrangler.staging.local.jsonc
-pnpm exec wrangler d1 execute DB --remote --config wrangler.staging.local.jsonc \
-  --file ../docs/guides/examples/cloudflare-staging-seed.sql
+pnpm exec wrangler d1 migrations list DB --remote --config wrangler.staging.local.jsonc
 ```
 
-隔離站的測試備份不得含正式資料。匯出時 Wrangler 可能顯示短期有效下載連結；不要貼到聊天、Git 或共用文件。若正式資料要備份，應使用加密儲存，並另行備份圖片本體；D1 的 SQL 不含圖片。以下例子適用已經套用 `0003_household_notes.sql` 的隔離站；要做 0003 的**遷移前**備份，先從匯出和核對指令移除尚未建立的 `portal_household_notes`。
+無既有資料的全新隔離 D1，且檔案、綁定與名稱核對正確時，才以同一設定檔執行 `pnpm exec wrangler d1 migrations apply DB --remote --config wrangler.staging.local.jsonc`。已有資料的環境要先走下方備份還原；日常發布照 [CI/CD 手冊](ci-cd.md)。新站在正式開網址前先發布 `workers_dev: false` 版本，接著依「重做登入與固定網址」保護 Access，再開站。範例 SQL 是[歷史演練素材](examples/cloudflare-staging-seed.sql)，一般建站、提供網址或日常部署都不執行。
+
+### 完整備份與驗證
+
+先通知暫停編輯，核對資料庫身分及當前遷移清單。保留 [D1 還原點](https://developers.cloudflare.com/d1/reference/time-travel/) 與加密 SQL。備份不進 Git 或 Obsidian，不輸出短期下載連結到日誌。先在隔離副本驗證，不對線上庫試還原。相片原檔與 Access 政策須另行管理。
+
+**2026-12-21 實測：** 指定四張表的匯出可還原資料，卻少了全部 9 個自訂索引。改成整庫匯出，才還原出 9 個。使用只限本人存取的本機目錄，透過具名管線直接交由 age 加密；SQL 解密至記憶體內 SQLite。核對完整性、外鍵、索引、各表筆數及 0005 試套前後所有原欄位，全部一致。請用完整版本，勿以四表副本取代。金鑰與密文分目錄保管，兩者仍在同一裝置，後續需另作安全的離機保管。
+
+以下純文字示範僅限無個資的隔離資料及已加密的本機暫存區；有家庭資料時請採前述串流加密流程。未建立備忘表的早期版本，核對時移除尚不存在的表。
 
 ```sh
 umask 077
 audit_dir=$(mktemp -d)
 pnpm exec wrangler d1 export DB --remote --config wrangler.staging.local.jsonc \
-  --output "$audit_dir/backup.sql" --table portal_access portal_records portal_photos portal_household_notes
+  --output "$audit_dir/backup.sql"
 sqlite3 -bail "$audit_dir/restore.sqlite" < "$audit_dir/backup.sql"
 sqlite3 -bail "$audit_dir/restore.sqlite" "PRAGMA integrity_check; PRAGMA foreign_key_check;"
-sqlite3 -bail "$audit_dir/restore.sqlite" "SELECT (SELECT count(*) FROM portal_access WHERE active=0), (SELECT count(*) FROM portal_records WHERE kind='worship'), (SELECT count(*) FROM portal_photos), (SELECT count(*) FROM portal_household_notes);"
+sqlite3 -bail "$audit_dir/restore.sqlite" "SELECT count(*) FROM sqlite_schema WHERE type='index' AND tbl_name LIKE 'portal_%' AND sql IS NOT NULL;"
+sqlite3 -bail "$audit_dir/restore.sqlite" "SELECT (SELECT count(*) FROM portal_access), (SELECT count(*) FROM portal_records), (SELECT count(*) FROM portal_photos), (SELECT count(*) FROM portal_household_notes);"
 shasum -a 256 "$audit_dir/backup.sql"
 ```
 
-預期第一條檢查印出 `ok`，外鍵無錯誤。第二條記下實際筆數，和遷移後比較；不是固定的樣本數。備份本身不進 Git 或 Obsidian。只套 `0003` 時，新備忘表為 0 筆；只套 `0004_household_dates.sql` 時，先在本機還原副本執行該 SQL，確認原紀錄和版本不變，兩個新欄位預設為空。確認遠端待套檔名正確後再執行 `migrations apply`，核對沒有待套遷移、既有表筆數不變，再部署 Worker。不必重跑舊的拜拜資料匯入。參考 [Cloudflare D1 匯入與匯出說明](https://developers.cloudflare.com/d1/best-practices/import-export-data/)。
+預期第一條檢查印出 `ok`，外鍵無錯誤。記下實際自訂索引數與四表筆數，和遷移後比較；不是固定的樣本數。備份本身不進 Git 或 Obsidian。只套 `0003` 時，新備忘表為 0 筆；只套 `0004_household_dates.sql` 時，先在本機還原副本執行該 SQL，確認原紀錄和版本不變，兩個新欄位預設為空。確認遠端待套檔名正確後再執行 `migrations apply`，核對沒有待套遷移、既有表筆數不變，再部署 Worker。不必重跑舊的拜拜資料匯入。參考 [Cloudflare D1 匯入與匯出說明](https://developers.cloudflare.com/d1/best-practices/import-export-data/)。
+
+### 保養版 0005：已有 0004 的升級與核對
+
+1. 先停寫。整庫匯出須含表及索引，不涵蓋 Access 政策、物件或雲端設定，需另存設定與遷移清單。保留 SQL 原檔和校驗碼，在獨立本機副本試套。以下只操作本機且僅適用於尚未有 0005 欄位的副本：
+
+```sh
+sqlite3 -bail "$audit_dir/restore.sqlite" ".backup '$audit_dir/trial.sqlite'"
+sqlite3 -bail "$audit_dir/trial.sqlite" < edge/migrations/0005_household_maintenance.sql
+sqlite3 -bail "$audit_dir/trial.sqlite" "PRAGMA integrity_check; PRAGMA foreign_key_check; SELECT count(*) FROM portal_household_notes WHERE repeat_months IS NOT NULL OR completion_history <> '[]';"
+sqlite3 -bail "$audit_dir/trial.sqlite" "ATTACH '$audit_dir/restore.sqlite' AS old; SELECT count(*) FROM old.portal_household_notes a LEFT JOIN main.portal_household_notes b ON b.id=a.id WHERE b.id IS NULL OR a.version<>b.version OR a.completed_on IS NOT b.completed_on OR a.due_on IS NOT b.due_on;"
+```
+
+2. 預期 `ok`、無外鍵錯誤、兩個異常數都為 0。比對四表筆數，確認備份可讀、待套清單只有 `0005_household_maintenance.sql`，並通過同版 CI、零費用與目標確認後，才執行上面的遠端 `migrations apply`。重新列清單應為空，核對筆數、舊日期與新欄位預設值後回到 CI/CD 第 4 節。任一異常停止發布、保持停寫，不對原庫匯入舊 SQL。
+3. 正式使用後建議每週及每次改版前手動加密備份，每月在隔離副本試還原、查完整性及筆數。記錄日期、結構版本、核對結果與責任人。未設背景排程；首頁 JSON／CSV 只是可攜副本，不含身分資料及原始照片。
 
 ### 重做登入與固定網址
 
 1. 在 Zero Trust → Access controls → Policies 新增可重用政策。動作 `Allow`，條件 `Include → Emails`，只加入核准的測試信箱；在測試 Worker → Access 選 `All traffic`，套用該政策。
 2. 在測試設定啟用 `workers_dev: true`，保留 `preview_urls: false`，先不放 `vars`。部署後，用無登入瀏覽器或 `curl -I` 確認首頁與 `/api/hosted/auth/me` 導向正確的 Access 登入頁。如果沒有被擋，立刻關回 `workers_dev`，修好再繼續。
-3. 維運者只在測試 D1 新增核准信箱的 `Admin`，不用猜測或預填 Access subject。從測試 Worker → Access 取得 AUD 與 JWKS；JWKS URL 的來源即簽發者。依[開發者手冊](developer.md)設定 `ACCESS_AUDIENCE`、`ACCESS_ISSUER`、`PORTAL_ORIGIN`，重新部署並重做匿名檢查。第一次成功登入後核對 `portal_access` 角色、啟用、身分綁定狀態；不要把信箱或設定值放進文件和 Git。
+3. 維運者只在測試 D1 新增核准信箱的 `Admin`，不用猜測或預填 Access subject。從測試 Worker → Access 取得應用 AUD 與 JWKS；JWKS URL 的來源是簽發者。在 Git 忽略的設定檔加入下方三項，以實際測試環境替換，再部署、重做匿名檢查。第一次成功登入後查 `portal_access` 的角色、啟用及身分綁定；不要把信箱或設定值放進 Git。
 4. **要關閉測試站：** 先把 `workers_dev` 關回 `false`，維持 `preview_urls: false`，重新部署，再確認固定網址不可用。若只撤銷某個帳號，先把測試 D1 的該帳號 `active` 設為 `0`，再從 Access 政策移除其信箱；還有有效的 Access 工作階段時，D1 的停用仍會拒絕 API。不要刪除正式服務或原始資料。
 
-## 費用與下一個門檻
+```json
+{
+  "vars": {
+    "PORTAL_ORIGIN": "https://example.workers.dev",
+    "ACCESS_ISSUER": "https://example-team.cloudflareaccess.com",
+    "ACCESS_AUDIENCE": "<測試應用的 AUD>"
+  }
+}
+```
 
-- [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) 和 [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) 有用量上限；保留 Free，避免超量時切換付費方案。不要為試站購買網域。
-- [R2 Standard](https://developers.cloudflare.com/r2/pricing/#free-tier) 有免費用量，帳戶總用量超額會計費。[Cloudflare 支出控制說明](https://developers.cloudflare.com/billing/manage/spend-management/) 指出真正的止扣上限不涵蓋 R2，也不保證帳單上限；[預算警報](https://developers.cloudflare.com/billing/manage/budget-alerts/) 只寄通知。要求零額外扣款時不連接 R2；若帳戶只為此專案開通 R2、又不打算用，可由帳戶持有人在帳單頁檢查及取消訂閱，切勿刪除其他用途的資源。
-- Zero Trust Free 的「今天 US$0」是方案價格，不是帳戶零元止扣設定。[官方開通說明](https://developers.cloudflare.com/cloudflare-one/setup/) 與[官方席次說明](https://developers.cloudflare.com/cloudflare-one/team-and-resources/users/seat-management/)可核對方案與登入上限。本次僅用一席測試，沒有升級或加購；不接受額外計費服務時，維持 R2 和 Images 未連接。
-- **還不能切正式站。** 未使用第二個真實信箱驗證未白名單與唯讀家人，雲端尚未實測撤權和已登入的跨站寫入，也沒有雲端照片上傳／備份與正式資料搬移。這些不能用本機測試或已通過的匿名檢查代替。需要操作公開版時，仍可用[唯讀假資料展示](https://helloapple080.github.io/HsuFamily/)。
-- **下一步：** 用真手機登入隔離站，確認底部導覽、月曆左右滑、備忘表單鍵盤與日期選擇器；不需寫入正式資料。第二位測試者的信箱尚未核准，白名單維持單人；之後有核准帳號再驗證唯讀與撤權。費用限制維持不接 R2／Images、不搬正式資料、不切換正式站。
+## 費用與超量處理
+
+2026-12-21 複核 Workers、D1 方案及後台。入口網依 Workers Free 及 Zero Trust 免費方案設計，不連接 R2／Images。Cloudflare 的 Billing → Billable usage 只反映已統計期間，另查 Subscriptions、Spend limits、Workers、D1 與 R2 個別用量；不得把當期零元當成永久零扣款。
+
+| 項目 | 免費限制、超量時怎麼辦 |
+| --- | --- |
+| [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) | 每日 10 萬請求，每次 CPU 10 毫秒。日請求額度用完，超量請求會受限；維持 Free，不為超量自動升級。 |
+| [D1 Free 用量](https://developers.cloudflare.com/d1/platform/pricing/) · [容量](https://developers.cloudflare.com/d1/platform/limits/) | 每日讀 500 萬列、寫 10 萬列；帳戶總 5 GB，單庫 500 MB。列數不是請求數。用量到頂時相關查詢或寫入失敗；先看 D1 指標及查詢讀寫列數，不升級。 |
+| [Access Free](https://www.cloudflare.com/plans/zero-trust-services/) · [席次管理](https://developers.cloudflare.com/cloudflare-one/team-and-resources/users/seat-management/) | 用量以 Zero Trust 方案和帳戶席次為準，不是以網站瀏覽次數計。新增家人前先確認可用席次；不足時不自動加購。 |
+| [R2](https://developers.cloudflare.com/r2/pricing/#free-tier)／[Images](https://developers.cloudflare.com/images/pricing/) | 不接。R2 帳戶用量超出免費額度可收費；不能以免費用量當成止扣。若帳戶為其他用途另有訂閱，不能把此專案不綁定解讀成整個帳戶不會扣款。 |
+
+[Cloudflare 支出限制](https://developers.cloudflare.com/billing/manage/spend-management/)只適用支援的產品操作，不是整個帳戶的硬上限；[預算警報](https://developers.cloudflare.com/billing/manage/budget-alerts/)是通知。用 `workers.dev`，不買網域、主機、額外常駐站或寄信服務。正式使用門檻見[專案現況](../project-status.md)。
