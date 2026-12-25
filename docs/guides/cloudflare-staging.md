@@ -173,7 +173,7 @@ sqlite3 -bail "$audit_dir/trial.sqlite" "ATTACH '$audit_dir/restore.sqlite' AS o
 
 ## 費用與超量處理
 
-2026-12-21 複核 Workers、D1 方案及後台。入口網依 Workers Free 及 Zero Trust 免費方案設計，不連接 R2／Images。Cloudflare 的 Billing → Billable usage 只反映已統計期間，另查 Subscriptions、Spend limits、Workers、D1 與 R2 個別用量；不得把當期零元當成永久零扣款。
+**允許功能暫停，不允許付費續用。** 入口網依 Workers Free 及 Zero Trust 免費方案設計，不連接 R2／Images。超出每日請求或讀寫額度就等下次重置（每天台灣時間上午 8 點，UTC 00:00）；儲存容量不會每日重置，滿了先停寫、備份與核對，不能自動清資料。Cloudflare 的 Billing → Billable usage 只反映已統計期間，另查 Subscriptions、Spend limits 和各產品用量。實查日期與範圍見[專案現況](../project-status.md)。
 
 | 項目 | 免費限制、超量時怎麼辦 |
 | --- | --- |
@@ -183,3 +183,12 @@ sqlite3 -bail "$audit_dir/trial.sqlite" "ATTACH '$audit_dir/restore.sqlite' AS o
 | [R2](https://developers.cloudflare.com/r2/pricing/#free-tier)／[Images](https://developers.cloudflare.com/images/pricing/) | 不接。R2 帳戶用量超出免費額度可收費；不能以免費用量當成止扣。若帳戶為其他用途另有訂閱，不能把此專案不綁定解讀成整個帳戶不會扣款。 |
 
 [Cloudflare 支出限制](https://developers.cloudflare.com/billing/manage/spend-management/)只適用支援的產品操作，不是整個帳戶的硬上限；[預算警報](https://developers.cloudflare.com/billing/manage/budget-alerts/)是通知。用 `workers.dev`，不買網域、主機、額外常駐站或寄信服務。正式使用門檻見[專案現況](../project-status.md)。
+
+### 停用不需要的 R2 訂閱
+
+先確認是入口網所屬帳戶。以下分開核對網站、整個帳戶與帳單；網站沒有綁定不能代替後兩項。
+
+1. **網站。** 在 `frontend` 執行 `pnpm check:free`，再依 [CI/CD 第 4 節](ci-cd.md)查目前承接流量的版本。用 `pnpm exec wrangler versions view <版本識別碼> --config wrangler.staging.local.jsonc` 在本機看綁定，不能有 R2 或 Images。只查 D1 的 `SELECT COUNT(*) FROM portal_photos;`；有舊照片引用先釐清來源，不讀取或刪除檔案。
+2. **帳戶。** 在 R2 → Overview 核對所有適用區域的儲存桶、物件、未完成上傳和近期用量；再核對其他 Workers、Pages、外部 S3 用戶端與備份排程。若用 Wrangler，`pnpm exec wrangler r2 bucket list` 只列預設區，其他區域依[官方區域說明](https://developers.cloudflare.com/r2/reference/data-location/)加 `--jurisdiction`。列桶也計入 A 類操作，勿輪詢。權限不足或區域查詢失敗不等於空白；確認該區不適用或補驗。仍有用途、資料或未解疑點就停，不清空儲存桶。
+3. **只取消 R2。** 確定無需保留且已獲授權後，由具帳單權限者開[帳單頁](https://dash.cloudflare.com/?to=/:account/billing) → Subscriptions → R2 Paid → Cancel。核對產品、日期及影響；若要求刪除資料、變更其他服務或另行付費就停。不要取消 Workers、Zero Trust 或整個帳戶。
+4. **驗收。** 重新開啟訂閱頁，確認是否顯示預定終止及日期。依[官方取消說明](https://developers.cloudflare.com/billing/manage/cancel-subscription/)，一般在本計費期末生效；到期後再查是否已終止、核對最終帳單及網站登入。取消不會沖銷既有費用。尚未送出、已排定、已生效要分開記在[專案現況](../project-status.md)，不可把當期零元寫成已取消。

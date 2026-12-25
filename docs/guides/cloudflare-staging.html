@@ -227,7 +227,7 @@ sqlite3 -bail &quot;$audit_dir/trial.sqlite&quot; &quot;ATTACH &#39;$audit_dir/r
 
 <h2 id="label-E8-B2-BB-E7-94-A8-E8-88-87-E8-B6-85-E9-87-8F-E8-99-95-E7-90-86">費用與超量處理<span><a href="#label-E8-B2-BB-E7-94-A8-E8-88-87-E8-B6-85-E9-87-8F-E8-99-95-E7-90-86">&para;</a> <a href="#top">&uarr;</a></span></h2>
 
-<p>2026-12-21 複核 Workers、D1 方案及後台。入口網依 Workers Free 及 Zero Trust 免費方案設計，不連接 R2／Images。Cloudflare 的 Billing → Billable usage 只反映已統計期間，另查 Subscriptions、Spend limits、Workers、D1 與 R2 個別用量；不得把當期零元當成永久零扣款。</p>
+<p><strong>允許功能暫停，不允許付費續用。</strong> 入口網依 Workers Free 及 Zero Trust 免費方案設計，不連接 R2／Images。超出每日請求或讀寫額度就等下次重置（每天台灣時間上午 8 點，UTC 00:00）；儲存容量不會每日重置，滿了先停寫、備份與核對，不能自動清資料。Cloudflare 的 Billing → Billable usage 只反映已統計期間，另查 Subscriptions、Spend limits 和各產品用量。實查日期與範圍見<a href="../project-status.html">專案現況</a>。</p>
 <table>
 <thead><tr><th scope="col">項目</th><th scope="col">免費限制、超量時怎麼辦</th></tr></thead>
 <tbody>
@@ -238,6 +238,19 @@ sqlite3 -bail &quot;$audit_dir/trial.sqlite&quot; &quot;ATTACH &#39;$audit_dir/r
 </tbody>
 </table>
 <p><a href="https://developers.cloudflare.com/billing/manage/budget-alerts/">Cloudflare 支出限制}[https://developers.cloudflare.com/billing/manage/spend-management/]只適用支援的產品操作，不是整個帳戶的硬上限；{預算警報</a>是通知。用 <code>workers.dev</code>，不買網域、主機、額外常駐站或寄信服務。正式使用門檻見<a href="../project-status.html">專案現況</a>。</p>
+
+<h3 id="label-E5-81-9C-E7-94-A8-E4-B8-8D-E9-9C-80-E8-A6-81-E7-9A-84+R2+-E8-A8-82-E9-96-B1">停用不需要的 R2 訂閱<span><a href="#label-E5-81-9C-E7-94-A8-E4-B8-8D-E9-9C-80-E8-A6-81-E7-9A-84+R2+-E8-A8-82-E9-96-B1">&para;</a> <a href="#top">&uarr;</a></span></h3>
+
+<p>先確認是入口網所屬帳戶。以下分開核對網站、整個帳戶與帳單；網站沒有綁定不能代替後兩項。</p>
+<ol><li>
+<p><strong>網站。</strong> 在 <code>frontend</code> 執行 <code>pnpm check:free</code>，再依 <a href="ci-cd.html">CI/CD 第 4 節</a>查目前承接流量的版本。用 <code>pnpm exec wrangler versions view &lt;版本識別碼&gt; --config wrangler.staging.local.jsonc</code> 在本機看綁定，不能有 R2 或 Images。只查 D1 的 <code>SELECT COUNT(*) FROM portal_photos;</code>；有舊照片引用先釐清來源，不讀取或刪除檔案。</p>
+</li><li>
+<p><strong>帳戶。</strong> 在 R2 → Overview 核對所有適用區域的儲存桶、物件、未完成上傳和近期用量；再核對其他 Workers、Pages、外部 S3 用戶端與備份排程。若用 Wrangler，<code>pnpm exec wrangler r2 bucket list</code> 只列預設區，其他區域依<a href="https://developers.cloudflare.com/r2/reference/data-location/">官方區域說明</a>加 <code>--jurisdiction</code>。列桶也計入 A 類操作，勿輪詢。權限不足或區域查詢失敗不等於空白；確認該區不適用或補驗。仍有用途、資料或未解疑點就停，不清空儲存桶。</p>
+</li><li>
+<p><strong>只取消 R2。</strong> 確定無需保留且已獲授權後，由具帳單權限者開<a href="https://dash.cloudflare.com/?to=/:account/billing">帳單頁</a> → Subscriptions → R2 Paid → Cancel。核對產品、日期及影響；若要求刪除資料、變更其他服務或另行付費就停。不要取消 Workers、Zero Trust 或整個帳戶。</p>
+</li><li>
+<p><strong>驗收。</strong> 重新開啟訂閱頁，確認是否顯示預定終止及日期。依<a href="../project-status.html">官方取消說明}[https://developers.cloudflare.com/billing/manage/cancel-subscription/]，一般在本計費期末生效；到期後再查是否已終止、核對最終帳單及網站登入。取消不會沖銷既有費用。尚未送出、已排定、已生效要分開記在{專案現況</a>，不可把當期零元寫成已取消。</p>
+</li></ol>
   </main>
 </body>
 </html>

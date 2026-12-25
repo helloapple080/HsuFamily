@@ -49,7 +49,8 @@ macOS 若 Vitest 出現 `Cannot find native binding`，先找最內層錯誤。�
 - `FamilyCalendar`、`MonthGrid`、`AgendaDay` 用 `family-dates.ts` 合併日期，不複製資料。啟用成員才排生日，拜拜依規則、閏月及缺日判定；跨日行程含首尾，定時活動按台北日期。編輯重複活動影響整個系列。同行者從啟用成員挑選，保留當時名字，不連動改寫歷史。
 - 定位：`/calendar#YYYY-MM-DD`、`#event-UUID`、`#worship`；行程、成員與備忘用各路徑加 `#UUID`。行程可用 `GET /api/hosted/itineraries/:id` 單筆讀取。成員與規則每頁 500 筆，以回應 `Portal-Next-Record` 接續 `?after=`，游標重複或超限則明確失敗。
 - `edge/directory.ts`：兩個 POST 都驗同源、Access 與 D1。唯讀也可用 `/api/hosted/search`（1–80 字、每頁 20、關鍵字不進網址，只回分類、標題、ID 與分頁資訊；停用資料限管理員）。`/api/hosted/export` 限管理員，按 ID 讀 records／household，每頁 25 筆，含版本、修改時間及處理紀錄，不含帳號、建立者或照片。總計超過 5,000 筆或分頁內容合計超過 16 MiB、任一頁失敗即不建立下載檔。JSON 保留結構，CSV 加 BOM 和公式防護。跨頁非同一時間快照，請暫停編輯；不可取代 SQL 備份。
-- `DriveText` 僅將指定的 HTTPS Drive 檔案／資料夾格式變成連結，不嵌入、不抓圖、不驗雲端權限。`calendar-file.ts` 在裝置建立單一 .ics：標題及時間、全天結束用次日、私人標記、提前一天顯示提醒。沒有自動寄信、同步或通知送達保證。
+- 照片：D1 只隨文字儲存連結；`DriveText` 僅將指定的 HTTPS Drive 檔案／資料夾格式變成連結，不嵌入、不抓圖、不驗雲端權限。`edge/router.ts` 的照片路由在缺少 `PHOTOS` 或 `IMAGES` 時回 503。保留舊表、處理程式或本機模擬不表示私人站已連接 R2。不要為了取消訂閱刪表或遷移資料；核對方式見 [Cloudflare 手冊](cloudflare-staging.md)。
+- 提醒：`calendar-file.ts` 在裝置建立單一 .ics：標題及時間、全天結束用次日、私人標記、提前一天顯示提醒。沒有自動寄信、同步或通知送達保證。
 
 ### 家用備忘：Cloudflare 專屬
 
