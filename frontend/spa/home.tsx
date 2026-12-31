@@ -5,6 +5,7 @@ import { solarToLunar } from '@/lib/lunar'
 import { addCivilDays } from '@/lib/hosted/civil-date'
 import { useFamilyOverview, type OverviewLink } from '@/hooks/useFamilyOverview'
 import { DirectorySearch, FamilyExport } from './home-tools'
+import { ReminderSettings } from './reminder-settings'
 
 function Today({ date }: { date: string }) {
   const [year, month, day] = date.split('-').map(Number)
@@ -100,6 +101,7 @@ export default function FamilyHome() {
         today={today} items={later} pending={laterSources.some(query => query.isPending)} failed={laterSources.some(query => query.isError)}
         empty={addCivilDays(today, 8).slice(5).replace('-', '/') + ' 至 ' + addCivilDays(today, 29).slice(5).replace('-', '/') + ' 沒有活動、行程或生日。'} />
     </div>
+    <ReminderSettings />
     {admin && <FamilyExport />}
   </div>
 }

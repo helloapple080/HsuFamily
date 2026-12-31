@@ -1,5 +1,6 @@
 import { ChevronRight, Plus } from 'lucide-react'
 import AdminOnly from '@/components/common/AdminOnly'
+import PrivatePhotos from '@/components/features/media/PrivatePhotos'
 import { CalendarDownload } from '@/components/common/CalendarDownload'
 import { DriveText } from '@/components/common/DriveText'
 import { Badge } from '@/components/ui/badge'
@@ -96,6 +97,7 @@ export default function AgendaDay({ day, complete, linkedId }: { day: FamilyDay;
       {events.map(entry => <li key={entry.event.id} className="space-y-2 py-3">
         {entry.event.id === linkedId && <p className="text-sm font-medium text-primary">連結指定的活動</p>}
         <EventDetails {...entry} />
+        <PrivatePhotos kind="events" id={entry.event.sourceRuleId ?? entry.event.id} title={entry.event.title} />
       </li>)}
       {birthdays.map(({ member, calendar }) => {
         const label = calendar === 'lunar' ? '農曆生日' : '國曆生日'
@@ -110,6 +112,7 @@ export default function AgendaDay({ day, complete, linkedId }: { day: FamilyDay;
           <div className="ml-auto"><CalendarDownload title={rule.title} start={date} /></div>
         </div>
         {rule.notes && <p><DriveText text={rule.notes} /></p>}
+        <PrivatePhotos kind="worship" id={rule.id} title={rule.title} />
       </li>)}
       {items.map(item => <li key={item.kind + item.id} className="flex flex-wrap items-center gap-1 py-2">
         <a href={(item.kind === 'itinerary' ? '/itineraries#' : '/household#') + item.id}

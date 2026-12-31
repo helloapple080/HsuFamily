@@ -48,7 +48,7 @@ export function ItineraryCard({ item, onDelete }: ItineraryCardProps) {
         {isHostedMode && item.description && <p className="whitespace-pre-wrap wrap-anywhere text-muted-foreground">
           {isCloudflarePortal ? <DriveText text={item.description} /> : item.description}
         </p>}
-        {isHostedMode && !isCloudflarePortal && <PrivatePhotos kind="itineraries" id={item.id} title={item.title} />}
+        {isHostedMode && <PrivatePhotos kind="itineraries" id={item.id} title={item.title} />}
       </CardContent>
       {isHostedMode && <CardContent className="flex flex-wrap items-center gap-2">
         {isCloudflarePortal && <CalendarDownload title={item.title} start={startDay} end={endDay} />}

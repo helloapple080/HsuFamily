@@ -23,6 +23,7 @@ import {
 } from '@/lib/hosted/household-contract'
 import { isVersionConflict, versionConflictMessage } from '@/lib/recordVersion'
 import { useAuthStore } from '@/stores/authStore'
+import PrivatePhotos from '@/components/features/media/PrivatePhotos'
 import type { ApiResponse } from '@/types/api'
 import { CompleteNote } from './CompleteNote'
 
@@ -350,6 +351,7 @@ export default function HouseholdNotes() {
             </div>
             {note.location && <p className="flex items-start gap-2 text-sm text-muted-foreground"><MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" /><span className="min-w-0 wrap-anywhere">{note.location}</span></p>}
             <p className="text-base leading-relaxed sm:text-sm"><DriveText text={note.details} /></p>
+            <PrivatePhotos kind="household" id={note.id} title={note.title} />
             {(note.completedOn || note.dueOn || note.repeatMonths) && <dl className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-3 text-sm tabular-nums">
               {note.repeatMonths && <div><dt className="text-muted-foreground">保養週期</dt><dd>{intervalText(note.repeatMonths)}</dd></div>}
               {note.completedOn && <div><dt className="text-muted-foreground">上次處理</dt><dd><time dateTime={note.completedOn}>{note.completedOn}</time></dd></div>}

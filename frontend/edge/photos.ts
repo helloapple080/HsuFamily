@@ -17,9 +17,9 @@ const occupied = () => portalResponse(409, '這個照片位置已被使用')
 
 interface PhotoRow { object_key: string; state: 'ready' | 'deleting' }
 
-class LimitExceeded extends Error {}
+export class LimitExceeded extends Error {}
 
-async function readBounded(source: Request | Response, limit: number): Promise<Uint8Array<ArrayBuffer>> {
+export async function readBounded(source: Request | Response, limit: number): Promise<Uint8Array<ArrayBuffer>> {
   if (Number(source.headers.get('content-length')) > limit) {
     await source.body?.cancel().catch(() => undefined)
     throw new LimitExceeded()

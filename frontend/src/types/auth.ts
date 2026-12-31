@@ -9,6 +9,8 @@ export interface UserInfo {
   displayName: string
   role: UserRole
   linkedMemberId?: string | null
+  galleryEnabled?: boolean
+  remindersEnabled?: boolean
 }
 
 /// 登入請求

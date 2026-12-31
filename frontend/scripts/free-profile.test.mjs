@@ -9,7 +9,16 @@ const allowed = {
   d1_databases: [{ binding: 'DB', database_name: 'hsu-family-staging', database_id: '81110000-0000-4000-8000-000000000001', migrations_dir: 'edge/migrations' }],
 }
 
-it('只允許私人站與單一 D1；不接受新增服務、預覽、替代資料庫或付費網域', () => {
+it('僅可選用一個私人照片 KV 與指定服務識別，不接受明文密鑰', () => {
+  const kv = { binding: 'FAMILY_MEDIA', id: 'b'.repeat(32) }
+  const vars = { ...allowed.vars, REMINDER_CLIENT_ID: '1'.repeat(32) + '.access' }
+  expect(checkProfile({ ...allowed, vars, kv_namespaces: [kv] })).toBe(true)
+  expect(checkProfile({ ...allowed, kv_namespaces: [kv, kv] })).toBe(false)
+  expect(checkProfile({ ...allowed, kv_namespaces: [{ ...kv, remote: true }] })).toBe(false)
+  expect(checkProfile({ ...allowed, vars: { ...vars, SECRET: 'blocked' } })).toBe(false)
+})
+
+it('只允許私人站與單一 D1；不接受額外服務、預覽、替代資料庫或付費網域', () => {
   expect(checkProfile(allowed)).toBe(true)
   for (const change of [{ r2_buckets: [] }, { images: {} }, { send_email: [] }, { routes: [] }, { triggers: {} },
     { preview_urls: true }, { env: {} }, { d1_databases: [...allowed.d1_databases, ...allowed.d1_databases] },

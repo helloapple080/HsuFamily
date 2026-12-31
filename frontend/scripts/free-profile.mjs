@@ -9,7 +9,11 @@ const profile = z.strictObject({
     PORTAL_ORIGIN: z.string().regex(/^https:\/\/hsu-family-staging\.[a-z0-9-]+\.workers\.dev$/),
     ACCESS_ISSUER: z.string().regex(/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/),
     ACCESS_AUDIENCE: z.string().regex(/^[0-9a-f]{64}$/),
+    REMINDER_CLIENT_ID: z.string().regex(/^[a-f0-9]{32}\.access$/).optional(),
   }),
+  kv_namespaces: z.tuple([z.strictObject({
+    binding: z.literal('FAMILY_MEDIA'), id: z.string().regex(/^[0-9a-f]{32}$/),
+  })]).optional(),
   assets: z.strictObject({
     directory: z.literal('./dist-spa'), not_found_handling: z.literal('single-page-application'),
     run_worker_first: z.tuple([z.literal('/api'), z.literal('/api/*')]),

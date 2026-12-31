@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { photosPreventDeletion } from './records'
 import { taipeiToday } from '@/lib/hosted/civil-date'
 import {
   householdCompletion, householdDatesHeader, householdInput, householdLimit, householdMaintenanceHeader,
@@ -52,10 +53,15 @@ export async function handleHousehold(request: Request, rawId: string | undefine
     const version = requireVersion(request)
     if (version === null) return portalResponse(428, '請提供資料版本，重新載入後再試')
     // 舊版不顯示完成紀錄，不允許未告知家人的情況下連帶刪除。
-    const row = await db.prepare(`DELETE FROM portal_household_notes WHERE id = ? AND version = ?
-      AND (? OR json_array_length(completion_history) = 0) RETURNING id`)
-      .bind(id, version, Number(includeMaintenance)).first()
-    if (row) return portalResponse(200, '已刪除', true)
+    try {
+      const row = await db.prepare(`DELETE FROM portal_household_notes WHERE id = ? AND version = ?
+        AND (? OR json_array_length(completion_history) = 0) RETURNING id`)
+        .bind(id, version, Number(includeMaintenance)).first()
+      if (row) return portalResponse(200, '已刪除', true)
+    } catch (error) {
+      if (photosPreventDeletion(error)) return portalResponse(409, '請先移除這筆備忘的照片')
+      throw error
+    }
     if (!includeMaintenance && await db.prepare('SELECT id FROM portal_household_notes WHERE id = ? AND version = ?').bind(id, version).first()) {
       return portalResponse(409, '請用新版確認刪除處理紀錄', null, ['HOUSEHOLD_HISTORY'])
     }

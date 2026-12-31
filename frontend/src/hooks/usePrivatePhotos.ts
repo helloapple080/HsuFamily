@@ -3,16 +3,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import api from '@/lib/api'
-import { maxPhotoSlots, type PhotoKind } from '@/lib/hosted/photo-contract'
+import { maxPhotoSlots, type GalleryKind } from '@/lib/hosted/photo-contract'
+import { isCloudflarePortal } from '@/lib/hosted/mode'
+import { compressPhoto } from '@/lib/hosted/compress-photo'
 import { useAuthStore } from '@/stores/authStore'
 import type { ApiResponse } from '@/types/api'
 
 interface PhotoSlot {
   slot: number
   revision?: string
+  state?: 'ready' | 'pending' | 'removing'
 }
 
-export function usePrivatePhotos(kind: PhotoKind, id: string, enabled: boolean) {
+export function usePrivatePhotos(kind: GalleryKind, id: string, enabled: boolean) {
   const userId = useAuthStore((state) => state.user?.id)
   const client = useQueryClient()
   const key = ['private-photos', userId, kind, id] as const
@@ -20,20 +23,24 @@ export function usePrivatePhotos(kind: PhotoKind, id: string, enabled: boolean) 
   const slot = z.number().int().min(1).max(maxPhotoSlots(kind))
   const photoSlot = z.union([
     slot.transform((value): PhotoSlot => ({ slot: value })),
-    z.object({ slot, revision: z.uuid() }),
+    z.object({ slot, revision: z.uuid(), state: z.enum(['ready', 'pending', 'removing']).optional() }),
   ])
   const list = useQuery({
     queryKey: key,
     enabled: enabled && Boolean(userId),
     queryFn: async ({ signal }) => {
       const { data } = await api.get<ApiResponse<unknown>>(base, { signal })
-      return z.array(photoSlot).parse(data.data)
+      const slots = z.array(photoSlot).max(maxPhotoSlots(kind))
+      return isCloudflarePortal
+        ? z.object({ slots, usedBytes: z.number().int().nonnegative() }).parse(data.data)
+        : { slots: slots.parse(data.data), usedBytes: 0 }
     },
   })
   const refresh = () => client.invalidateQueries({ queryKey: key })
   const upload = useMutation({
     mutationFn: async ({ file, slot }: { file: File; slot: number }) => {
-      await api.put(`${base}/${slot}`, file, { headers: { 'Content-Type': file.type } })
+      const image = isCloudflarePortal ? await compressPhoto(file) : file
+      await api.put(`${base}/${slot}`, image, { headers: { 'Content-Type': image.type } })
     },
     onSuccess: refresh,
   })

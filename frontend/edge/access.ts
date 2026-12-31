@@ -44,21 +44,35 @@ function keysFor(issuer: string) {
   return keyCache.load
 }
 
-export async function verifyAccess(token: string | null, config: AccessConfig, load: JWTVerifyGetKey = keysFor(config.issuer)): Promise<AccessIdentity | null> {
+async function verifiedClaims(token: string | null, config: AccessConfig, load: JWTVerifyGetKey) {
   if (!token || token.length > 8192 || !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)) return null
   try {
     const { payload } = await jwtVerify(token, load, {
       algorithms: ['RS256'], issuer: config.issuer, audience: config.audience,
       requiredClaims: ['exp', 'iat', 'sub'], clockTolerance: 5,
     })
-    const { sub, email, iat } = payload
-    if (payload.type !== 'app' || payload.common_name !== undefined || !sub || sub.length > 256) return null
+    const { iat } = payload
+    if (payload.type !== 'app') return null
     if (!Number.isSafeInteger(iat) || Number(iat) > Math.floor(Date.now() / 1000) + 5) return null
-    if (typeof email !== 'string' || email.length > 254 || !/^[\x21-\x7e]+$/.test(email) || !/^[^@]+@[^@]+\.[^@]+$/.test(email)) return null
-    return { subject: sub, email: email.toLowerCase() }
+    return payload
   } catch {
     return null
   }
+}
+
+export async function verifyDigestAccess(token: string | null, config: AccessConfig, clientId: string) {
+  if (!/^[a-f0-9]{32}\.access$/.test(clientId)) return false
+  const claims = await verifiedClaims(token, config, keysFor(config.issuer))
+  return claims?.sub === '' && claims.email === undefined && claims.common_name === clientId
+}
+
+export async function verifyAccess(token: string | null, config: AccessConfig, load: JWTVerifyGetKey = keysFor(config.issuer)): Promise<AccessIdentity | null> {
+  const payload = await verifiedClaims(token, config, load)
+  if (!payload || payload.common_name !== undefined) return null
+  const { sub, email } = payload
+  if (typeof sub !== 'string' || !sub || sub.length > 256) return null
+  if (typeof email !== 'string' || email.length > 254 || !/^[\x21-\x7e]+$/.test(email) || !/^[^@]+@[^@]+\.[^@]+$/.test(email)) return null
+  return { subject: sub, email: email.toLowerCase() }
 }
 
 export async function readPortalUser(db: D1Database, identity: AccessIdentity): Promise<UserInfo | null> {

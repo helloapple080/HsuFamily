@@ -7,6 +7,9 @@ import { getPlatformProxy, unstable_splitSqlQuery, type PlatformProxy } from 'wr
 import { z } from 'zod'
 import { householdLimit } from '@/lib/hosted/household-contract'
 import worker from '../index'
+import sharp from 'sharp'
+import { taipeiToday } from '@/lib/hosted/civil-date'
+import { galleryLimits } from '@/lib/hosted/photo-contract'
 
 const origin = 'https://family.example.test'
 const issuer = 'https://test-portal.cloudflareaccess.com'
@@ -19,7 +22,10 @@ const sessionPath = '/api/hosted/auth/me'
 const householdPath = '/api/hosted/household'
 const note = { category: 'water', title: '演練開關', location: '三樓', details: '只供自動測試' }
 
-let platform: PlatformProxy<{ DB: D1Database }> | undefined
+interface TestBindings { DB: D1Database; FAMILY_MEDIA: KVNamespace }
+let platform: PlatformProxy<TestBindings> | undefined
+const clientId = 'a'.repeat(32) + '.access'
+let service = ''
 let migratedNote: unknown
 let publicJwk: JWK
 const identities = {
@@ -37,7 +43,7 @@ function database() {
 }
 
 beforeAll(async () => {
-  platform = await getPlatformProxy<{ DB: D1Database }>({
+  platform = await getPlatformProxy<TestBindings>({
     configPath: fileURLToPath(new URL('../../wrangler.jsonc', import.meta.url)),
     persist: false,
     remoteBindings: false,
@@ -58,12 +64,16 @@ beforeAll(async () => {
     VALUES (?, ?, ?, ?, ?, ?, '2024-02-29', '2025-02-28', 7)`)
     .bind(recordId, note.category, note.title, note.location, note.details, identities.admin.id).run()
   await migrate('0005_household_maintenance.sql')
+  await migrate('0006_family_services.sql')
   migratedNote = await db.prepare('DELETE FROM portal_household_notes WHERE id = ? RETURNING *').bind(recordId).first()
   await db.prepare("INSERT INTO portal_records (id, kind, payload, created_by) VALUES (?, 'worship', ?, ?)")
     .bind(recordId, JSON.stringify(worship), identities.admin.id).run()
 
   const { publicKey, privateKey } = await generateKeyPair('RS256')
   publicJwk = { ...await exportJWK(publicKey), kid, alg: 'RS256' }
+  service = await new SignJWT({ common_name: clientId, type: 'app' })
+    .setProtectedHeader({ alg: 'RS256', kid }).setIssuer(issuer).setAudience(audience)
+    .setSubject('').setIssuedAt().setExpirationTime('10m').sign(privateKey)
   for (const identity of ['admin', 'reader', 'revoked', 'unlisted'] as const) {
     const token = await new SignJWT({ email: identities[identity].email, type: 'app' })
       .setProtectedHeader({ alg: 'RS256', kid }).setIssuer(issuer).setAudience(audience)
@@ -93,9 +103,89 @@ function call(identity: Identity, path: string, method = 'GET', from = origin, i
   const body = method === 'POST' || method === 'PUT' ? JSON.stringify(input) : undefined
   if (body) headers.set('Content-Type', 'application/json')
   return worker.fetch(new Request(`${origin}${path}`, { method, headers, body }), {
-    DB: database(), ACCESS_ISSUER: issuer, ACCESS_AUDIENCE: audience, PORTAL_ORIGIN: origin,
+    ...bindings(),
   })
 }
+
+function bindings() {
+  return { DB: database(), FAMILY_MEDIA: platform?.env.FAMILY_MEDIA, REMINDER_CLIENT_ID: clientId,
+    ACCESS_ISSUER: issuer, ACCESS_AUDIENCE: audience, PORTAL_ORIGIN: origin }
+}
+
+it('私照限同源管理員寫入、檢查內容與版本，保護原紀錄並讓核准家人看圖', async () => {
+  const path = '/api/hosted/photos/worship/' + recordId
+  const jpeg = await sharp({ create: { width: 4, height: 3, channels: 3, background: 'red' } }).jpeg().toBuffer()
+  const put = (bytes: Uint8Array, who: Identity = 'admin', slot = 1) => worker.fetch(new Request(origin + path + '/' + slot, {
+    method: 'PUT', headers: { Origin: origin, 'Content-Type': 'image/jpeg', 'Cf-Access-Jwt-Assertion': tokens.get(who)! },
+    body: new Uint8Array(bytes),
+  }), bindings())
+  expect((await put(jpeg, 'reader')).status).toBe(403)
+  expect((await put(jpeg, 'admin', 6)).status).toBe(400)
+  expect((await put(jpeg.subarray(0, 20))).status).toBe(415)
+  expect((await put(await sharp(jpeg).withExif({ IFD0: { Artist: 'private' } }).jpeg().toBuffer())).status).toBe(415)
+  expect((await put(new Uint8Array(300001))).status).toBe(413)
+  expect((await put(jpeg)).status).toBe(201)
+  expect((await put(jpeg)).status).toBe(409)
+  // 以小容量模擬家庭共用總額，不真的上傳數百 MB。
+  const originalLimit = galleryLimits.stop
+  try {
+    Object.assign(galleryLimits, { stop: jpeg.length * 2 - 1 })
+    expect((await put(jpeg, 'admin', 2)).status).toBe(507)
+    expect((await call('reader', path + '/1?v=' + crypto.randomUUID())).status).toBe(404)
+  } finally {
+    Object.assign(galleryLimits, { stop: originalLimit })
+  }
+  expect((await call('admin', recordsPath + '/' + recordId, 'DELETE')).status).toBe(409)
+  const { data } = z.object({ data: z.object({ slots: z.array(z.object({ revision: z.uuid() })), usedBytes: z.number() }) })
+    .parse(await (await call('reader', path)).json())
+  expect(data.usedBytes).toBe(jpeg.length)
+  const rev = data.slots[0].revision
+  const url = path + '/1?v=' + rev
+  expect((await call('unlisted', url)).status).toBe(403)
+  const response = await call('reader', url)
+  expect(response.headers.get('Cache-Control')).toBe('private, no-store')
+  expect(Buffer.from(await response.arrayBuffer())).toEqual(jpeg)
+  expect((await call('admin', path + '/1', 'DELETE', origin, {}, '"' + crypto.randomUUID() + '"')).status).toBe(409)
+  expect((await call('admin', path + '/1', 'DELETE', origin, {}, '"' + rev + '"')).status).toBe(200)
+  expect((await call('reader', url)).status).toBe(404)
+})
+
+it('訂閱限本人、版本保護，排程只回數量，完成後立即消失，機器不能看家族內容', async () => {
+  const path = '/api/hosted/reminders'
+  const digest = '/api/hosted/digest'
+  const poll = (url = digest, client = clientId) => worker.fetch(new Request(origin + url, {
+    headers: { 'Cf-Access-Jwt-Assertion': service },
+  }), { ...bindings(), REMINDER_CLIENT_ID: client })
+  const prefs = { categories: ['household'], leadDays: 7 }
+  expect((await call('admin', digest)).status).toBe(403)
+  expect((await poll(recordsPath)).status).toBe(401)
+  expect((await poll(digest, 'b'.repeat(32) + '.access')).status).toBe(403)
+  expect((await call('reader', path, 'PUT', origin, { ...prefs, email: identities.admin.email })).status).toBe(400)
+  expect((await call('reader', path, 'PUT', 'https://other.test', prefs)).status).toBe(403)
+  expect((await call('reader', path, 'PUT', origin, prefs)).status).toBe(200)
+  expect((await call('reader', path, 'PUT', origin, prefs)).status).toBe(409)
+  expect(await (await call('admin', path)).json()).toMatchObject({ data: { categories: [] } })
+  const db = database()
+  await db.prepare('INSERT INTO portal_household_notes (id, category, title, location, details, created_by, due_on) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(recordId, note.category, note.title, note.location, note.details, identities.admin.id, taipeiToday()).run()
+  try {
+    const response = await poll()
+    expect(await response.json()).toMatchObject({ data: { day: taipeiToday(), recipients: [
+      { email: identities.reader.email, counts: { household: 1 } },
+    ] } })
+    expect(await (await poll()).text()).not.toContain(note.title)
+    await db.prepare('UPDATE portal_access SET active = 0 WHERE id = ?').bind(identities.reader.id).run()
+    expect(await (await poll()).json()).toMatchObject({ data: { recipients: [] } })
+    await db.prepare('UPDATE portal_access SET active = 1 WHERE id = ?').bind(identities.reader.id).run()
+    expect(await (await poll()).json()).toMatchObject({ data: { recipients: [] } })
+    expect((await call('reader', path, 'PUT', origin, prefs, '"3"')).status).toBe(200)
+    await db.prepare('UPDATE portal_household_notes SET due_on = NULL WHERE id = ?').bind(recordId).run()
+    expect(await (await poll()).json()).toMatchObject({ data: { recipients: [] } })
+  } finally {
+    await db.prepare('UPDATE portal_access SET active = 1 WHERE id = ?').bind(identities.reader.id).run()
+    await db.prepare('DELETE FROM portal_household_notes WHERE id = ?').bind(recordId).run()
+  }
+})
 
 async function expectOriginalRecord(identity: Identity) {
   const response = await call(identity, recordsPath)

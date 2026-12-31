@@ -31,7 +31,7 @@ function decodeRow(row: unknown) {
   return { ...metadata, details }
 }
 
-function readEvent(row: unknown): CalendarEvent & { version: number } {
+export function readEvent(row: unknown): CalendarEvent & { version: number } {
   const metadata = decodeRow(row)
   const event = eventInput.parse(metadata.details)
   return {
@@ -157,7 +157,7 @@ async function listRecords(request: Request, area: RecordArea, user: UserInfo, d
   return response
 }
 
-function photosPreventDeletion(error: unknown): boolean {
+export function photosPreventDeletion(error: unknown): boolean {
   return error instanceof Error && (
     /FOREIGN KEY constraint failed|photos must be removed first/i.test(error.message) ||
     (error.cause instanceof Error && /FOREIGN KEY constraint failed|photos must be removed first/i.test(error.cause.message))

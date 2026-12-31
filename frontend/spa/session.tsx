@@ -17,6 +17,8 @@ const userInfo = z.object({
   displayName: z.string(),
   role: z.enum(['Admin', 'User']),
   linkedMemberId: z.string().nullish(),
+  galleryEnabled: z.boolean().optional(),
+  remindersEnabled: z.boolean().optional(),
 })
 const sessionResponse = z.object({ success: z.literal(true), data: userInfo })
 type Session = { user: UserInfo } | 'unauthenticated' | 'forbidden'

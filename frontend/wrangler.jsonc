@@ -18,6 +18,5 @@
     "database_id": "00000000-0000-0000-0000-000000000000",
     "migrations_dir": "edge/migrations"
   }],
-  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "hsu-family-local" }],
-  "images": { "binding": "IMAGES" }
+  "kv_namespaces": [{ "binding": "FAMILY_MEDIA", "id": "00000000000000000000000000000000" }]
 }

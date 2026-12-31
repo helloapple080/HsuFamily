@@ -9,11 +9,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { usePrivatePhotos } from '@/hooks/usePrivatePhotos'
 import { isCloudflarePortal } from '@/lib/hosted/mode'
-import { maxPhotoSlots, type PhotoKind } from '@/lib/hosted/photo-contract'
+import { galleryLimits, maxPhotoSlots, type GalleryKind } from '@/lib/hosted/photo-contract'
 import { useAuthStore } from '@/stores/authStore'
 
 interface PrivatePhotosProps {
-  kind: PhotoKind
+  kind: GalleryKind
   id: string
   title: string
 }
@@ -21,7 +21,19 @@ interface PrivatePhotosProps {
 const mimeTypes = ['image/jpeg', 'image/png', 'image/webp']
 
 export default function PrivatePhotos(props: PrivatePhotosProps) {
-  return isCloudflarePortal ? null : <StoragePhotos {...props} />
+  const enabled = useAuthStore(state => state.user?.galleryEnabled)
+  if (isCloudflarePortal ? !enabled : props.kind === 'household' || props.kind === 'events') return null
+  return <StoragePhotos {...props} />
+}
+
+function Preview({ url, label }: { url: string; label: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) return <button type="button" className="min-h-11 text-sm underline"
+    onClick={() => setFailed(false)}>照片可能還在同步，稍後點此重試</button>
+  return <a href={url} target="_blank" rel="noopener noreferrer" aria-label={'放大' + label}>
+    <Image unoptimized src={url} alt={label} onError={() => setFailed(true)}
+      width={320} height={240} className="max-h-56 w-full rounded-md bg-muted object-contain" />
+  </a>
 }
 
 function StoragePhotos({ kind, id, title }: PrivatePhotosProps) {
@@ -31,7 +43,9 @@ function StoragePhotos({ kind, id, title }: PrivatePhotosProps) {
   const isAdmin = useAuthStore((state) => state.isAdmin)
   const { base, list, upload, remove } = usePrivatePhotos(kind, id, open)
   const pending = upload.isPending || remove.isPending
-  const slots = list.data ?? []
+  const slots = list.data?.slots ?? []
+  const used = list.data?.usedBytes ?? 0
+  const full = used >= galleryLimits.stop
   const capacity = maxPhotoSlots(kind)
   const available = Array.from({ length: capacity }, (_, index) => index + 1)
     .find((slot) => !slots.some((photo) => photo.slot === slot))
@@ -39,7 +53,7 @@ function StoragePhotos({ kind, id, title }: PrivatePhotosProps) {
 
   async function uploadFile(file?: File) {
     if (!file || !available || pending) return
-    if (!mimeTypes.includes(file.type) || file.size > 2 * 1024 * 1024) {
+    if (!isCloudflarePortal && (!mimeTypes.includes(file.type) || file.size > 2 * 1024 * 1024)) {
       setNotice({ text: '請選擇 2 MiB 以下的 JPEG、PNG 或 WebP。', error: true })
       return
     }
@@ -49,8 +63,10 @@ function StoragePhotos({ kind, id, title }: PrivatePhotosProps) {
       setNotice({ text: '照片已上傳' })
     } catch (error) {
       const status = isAxiosError(error) ? error.response?.status : undefined
-      if (status === 409) void list.refetch()
+      if (status === 409 || status === 503 || status === 507) void list.refetch()
       const text = status === 409 ? '這個照片位置已被使用，請重新選擇。'
+        : status === 507 ? '已達安全容量，請先移除舊照片。'
+        : !isAxiosError(error) ? '手機無法縮圖，請改選 20 MiB 內的 JPEG 或截圖。'
         : status === 413 || status === 415 ? '照片格式不支援或檔案太大，請縮小或改用 JPEG。' : '無法上傳，請稍後再試。'
       setNotice({ text, error: true })
     }
@@ -64,7 +80,7 @@ function StoragePhotos({ kind, id, title }: PrivatePhotosProps) {
       setNotice({ text: '照片已移除' })
     } catch (error) {
       const conflict = isAxiosError(error) && error.response?.status === 409
-      if (conflict) void list.refetch()
+      void list.refetch()
       setNotice({ text: conflict ? '照片已由其他人更新，請確認目前顯示的照片。' : '無法移除照片，請稍後再試。', error: true })
     }
   }
@@ -83,10 +99,11 @@ function StoragePhotos({ kind, id, title }: PrivatePhotosProps) {
           <>
             {slots.length === 0 ? <p className="text-sm text-muted-foreground">這筆紀錄還沒有{noun}。</p> : (
               <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {slots.map(({ slot, revision }) => <li key={slot} className="space-y-1">
+                {slots.map(({ slot, revision, state }) => <li key={revision ?? slot} className="space-y-1">
                   {/* 維持同源會話；不能使用 Next 圖片代理轉送私人圖片。 */}
-                  <Image unoptimized src={`${base}/${slot}${revision ? `?v=${revision}` : ''}`} alt={`${title}的${noun} ${slot}`}
-                    width={320} height={240} className="max-h-56 w-full rounded-md bg-muted object-contain" />
+                  {state && state !== 'ready'
+                    ? <p className="text-sm">{state === 'pending' ? '上傳中，若中斷可於 5 分鐘後移除。' : '處理未完成，請再按移除。'}</p>
+                    : <Preview url={`${base}/${slot}${revision ? `?v=${revision}` : ''}`} label={`${title}的${noun} ${slot}`} />}
                   {isAdmin && <Button type="button" variant="ghost" className="h-11" disabled={pending}
                     aria-label={`移除${noun} ${slot}`} onClick={() => void removePhoto(slot, revision)}>
                     <Trash2 aria-hidden="true" />移除
@@ -94,7 +111,23 @@ function StoragePhotos({ kind, id, title }: PrivatePhotosProps) {
                 </li>)}
               </ul>
             )}
-            {isAdmin && available && (
+            {isAdmin && isCloudflarePortal && <div className="space-y-1 text-sm">
+              <p>本筆 {slots.length} / {capacity} 張 · 家庭還可存約 {Math.max(0, Math.floor((galleryLimits.stop - used) / 1000000))} MB</p>
+              {kind === 'events' && <p>重複活動的所有日期共用照片。</p>}
+              {used >= galleryLimits.warn && <p role="status" className="font-semibold">{full ? '已達安全容量，請先移除舊照片。' : '空間即將用完，請保留原圖並整理照片。'}</p>}
+            </div>}
+            {isAdmin && available && !full && isCloudflarePortal && <div className="space-y-2">
+              <p className="text-xs text-muted-foreground">選取即縮圖上傳，僅核准家人可看。請保留原圖（限 20 MiB 內）。</p>
+              <div className="flex flex-wrap gap-2">
+                {['拍照上傳', '從相簿選擇'].map((label, index) =>
+                  <label key={label} className="flex min-h-11 flex-auto cursor-pointer items-center justify-center rounded-lg border px-3 text-sm font-medium hover:bg-muted focus-within:ring-2">
+                    {label}
+                    <input type="file" className="sr-only" accept="image/*" capture={index === 0 ? 'environment' : undefined}
+                      disabled={pending} onChange={event => { void uploadFile(event.currentTarget.files?.[0]); event.currentTarget.value = '' }} />
+                  </label>)}
+              </div>
+            </div>}
+            {isAdmin && available && !isCloudflarePortal && (
               <div className="max-w-sm space-y-1">
                 <Label htmlFor={`${sectionId}-file`}>選擇照片</Label>
                 <Input id={`${sectionId}-file`} type="file" accept={mimeTypes.join(',')} disabled={pending}

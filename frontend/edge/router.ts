@@ -1,6 +1,8 @@
-import { accessConfig, readPortalUser, verifyAccess, type AccessSettings } from './access'
+import { accessConfig, readPortalUser, verifyAccess, verifyDigestAccess, type AccessSettings } from './access'
+import { digest, handlePreferences } from './digest'
 import { handleHousehold } from './household'
 import { handleAgenda } from './agenda'
+import { handleGallery } from './gallery'
 import { exportDirectory, searchDirectory } from './directory'
 import { portalResponse } from './http'
 
@@ -9,6 +11,8 @@ type PortalUser = NonNullable<Awaited<ReturnType<typeof readPortalUser>>>
 
 export interface PortalEnv extends AccessSettings {
   DB?: D1Database
+  FAMILY_MEDIA?: KVNamespace
+  REMINDER_CLIENT_ID?: string
   PHOTOS?: R2Bucket
   IMAGES?: ImagesBinding
 }
@@ -42,10 +46,21 @@ export function createPortal(deps: PortalDependencies) {
     if (!read && request.headers.get('Origin') !== config.origin) return portalResponse(403, '不接受其他網站的操作')
 
     try {
+      if (url.pathname === '/api/hosted/digest') {
+        if (!read || url.search || !env.REMINDER_CLIENT_ID ||
+          !await verifyDigestAccess(request.headers.get('Cf-Access-Jwt-Assertion'), config, env.REMINDER_CLIENT_ID)) {
+          return portalResponse(403, '僅限指定的提醒排程')
+        }
+        return await digest(env.DB)
+      }
       const identity = await deps.verify(request.headers.get('Cf-Access-Jwt-Assertion'), config)
       if (!identity) return portalResponse(401, '請使用 Cloudflare Access 登入')
       const user = await deps.readUser(env.DB, identity)
       if (!user) return portalResponse(403, '此帳號沒有家人存取資格')
+      // 個人偏好不接受指定帳號、信箱或家族資料，唯讀家人也可自行退訂。
+      if (url.pathname === '/api/hosted/reminders' && !url.search && env.REMINDER_CLIENT_ID) {
+        return await handlePreferences(request, env.DB, user.id)
+      }
       // 只讀搜尋也要求同源，獨立處理，不轉進寫入分派。
       if (request.method === 'POST' && url.pathname === '/api/hosted/search' && !url.search) {
         return await searchDirectory(request, env.DB, user.role === 'Admin')
@@ -57,11 +72,14 @@ export function createPortal(deps: PortalDependencies) {
 
       const [, area, rest] = route
       const path = rest.slice(1).split('/').filter(Boolean)
-      if (area === 'auth' && path.length === 1 && path[0] === 'me' && read) return portalResponse(200, '登入成功', user)
+      if (area === 'auth' && path.length === 1 && path[0] === 'me' && read) return portalResponse(200, '登入成功', {
+        ...user, galleryEnabled: env.FAMILY_MEDIA ? true : undefined, remindersEnabled: env.REMINDER_CLIENT_ID ? true : undefined,
+      })
       if (area === 'household' && path.length <= 1) return await handleHousehold(request, path[0], user.id, env.DB)
       if (area === 'agenda' && path.length === 0 && read) return await handleAgenda(request, env.DB)
       if (isRecordArea(area) && path.length <= 1) return await deps.records(request, area, path[0], user, env.DB)
       if (area === 'photos' && path.length >= 2 && path.length <= 3) {
+        if (env.FAMILY_MEDIA) return await handleGallery(request, path, user.role === 'Admin', env.DB, env.FAMILY_MEDIA)
         if (!env.PHOTOS || !env.IMAGES) return portalResponse(503, '照片服務尚未設定')
         return await deps.photos(request, path, user, env.DB, env.PHOTOS, env.IMAGES)
       }
