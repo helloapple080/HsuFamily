@@ -259,7 +259,7 @@ describe('D1 家族資料 API', () => {
       VALUES ('worship', ?, 1, ?, 'ready', ?)`).run(id, `photos/${crypto.randomUUID()}.webp`, admin.id)
     const denied = await call('worship', `/${id}`, { method: 'DELETE', match: '"1"' })
     expect(denied.response.status).toBe(409)
-    expect(denied.errors).toBeNull()
+    expect(denied.errors).toEqual(['PHOTOS_ATTACHED'])
     expect((await call('worship')).data).toMatchObject([{ id, version: 1 }])
     db.prepare('DELETE FROM portal_photos WHERE record_id = ?').run(id)
     expect((await call('worship', `/${id}`, { method: 'DELETE', match: '"1"' })).data).toBe(true)

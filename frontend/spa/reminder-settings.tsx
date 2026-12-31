@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Mail } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useReminders } from '@/hooks/useReminders'
-import { reminderCategories, type Preferences } from '@/lib/hosted/reminders'
+import { reminderCategories, type Preferences, type Subscription } from '@/lib/hosted/reminders'
 import { useAuthStore } from '@/stores/authStore'
 
 const labels = {
@@ -15,18 +15,18 @@ const labels = {
 
 function Options({ id }: { id: string }) {
   const { settings, save } = useReminders(id)
-  const [draft, setDraft] = useState<Preferences>()
+  const [draft, setDraft] = useState<Subscription>()
   const current = settings.data
   if (settings.isError) return <Button variant="outline" onClick={() => void settings.refetch()}>無法讀取提醒，點此重試</Button>
   if (!current) return <p role="status">讀取中…</p>
-  const { categories, leadDays } = draft ?? current
+  const { categories, leadDays, version } = draft ?? current
   function change(next: Preferences) {
     save.reset()
-    setDraft(next)
+    setDraft({ ...next, version })
   }
   return <form className="space-y-3 pb-2 text-sm" onSubmit={event => {
     event.preventDefault()
-    save.mutate({ categories, leadDays, version: current.version }, { onSettled: () => setDraft(undefined) })
+    if (draft) save.mutate(draft, { onSettled: () => setDraft(undefined) })
   }}>
     <p className="text-muted-foreground">台灣時間早上，有符合的項目才寄到你的登入信箱。每天至多一封，只列類別、件數和入口連結。取消全部並儲存即退訂。</p>
     <fieldset className="divide-y" disabled={save.isPending}>

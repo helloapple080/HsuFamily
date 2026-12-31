@@ -8,7 +8,7 @@ import { z } from 'zod'
 import { householdLimit } from '@/lib/hosted/household-contract'
 import worker from '../index'
 import sharp from 'sharp'
-import { taipeiToday } from '@/lib/hosted/civil-date'
+import { addCivilDays, taipeiToday } from '@/lib/hosted/civil-date'
 import { galleryLimits } from '@/lib/hosted/photo-contract'
 
 const origin = 'https://family.example.test'
@@ -135,9 +135,12 @@ it('私照限同源管理員寫入、檢查內容與版本，保護原紀錄並�
   } finally {
     Object.assign(galleryLimits, { stop: originalLimit })
   }
-  expect((await call('admin', recordsPath + '/' + recordId, 'DELETE')).status).toBe(409)
+  const blocked = await call('admin', recordsPath + '/' + recordId, 'DELETE')
+  expect(blocked.status).toBe(409)
+  expect(await blocked.json()).toMatchObject({ errors: ['PHOTOS_ATTACHED'] })
+  expect(await (await call('reader', path)).json()).toMatchObject({ data: { usedBytes: null } })
   const { data } = z.object({ data: z.object({ slots: z.array(z.object({ revision: z.uuid() })), usedBytes: z.number() }) })
-    .parse(await (await call('reader', path)).json())
+    .parse(await (await call('admin', path)).json())
   expect(data.usedBytes).toBe(jpeg.length)
   const rev = data.slots[0].revision
   const url = path + '/1?v=' + rev
@@ -184,6 +187,33 @@ it('訂閱限本人、版本保護，排程只回數量，完成後立即消失�
   } finally {
     await db.prepare('UPDATE portal_access SET active = 1 WHERE id = ?').bind(identities.reader.id).run()
     await db.prepare('DELETE FROM portal_household_notes WHERE id = ?').bind(recordId).run()
+  }
+})
+
+it('完整成員與同日行程都能寄摘要，隱藏成員不列入，不帶出姓名或備註', async () => {
+  const day = addCivilDays(taipeiToday(), 1)
+  const member = { name: '測試姓名', title: '測試稱謂', birthday: '2000' + day.slice(4), sortOrder: 1, bio: '測試簡介' }
+  const db = database()
+  const created: string[] = []
+  try {
+    for (const isActive of [true, false]) {
+      const response = await call('admin', '/api/hosted/members', 'POST', origin, { ...member, isActive })
+      created.push(z.object({ data: z.object({ id: z.uuid() }) }).parse(await response.json()).data.id)
+    }
+    const trip = await call('admin', '/api/hosted/itineraries', 'POST', origin, { title: '測試旅程', date: day, participants: [], tags: [] })
+    created.push(z.object({ data: z.object({ id: z.uuid() }) }).parse(await trip.json()).data.id)
+    const prefs = { categories: ['birthdays', 'itineraries'], leadDays: 0 }
+    expect((await call('admin', '/api/hosted/reminders', 'PUT', origin, prefs)).status).toBe(200)
+    const result = await worker.fetch(new Request(origin + '/api/hosted/digest', {
+      headers: { 'Cf-Access-Jwt-Assertion': service },
+    }), bindings())
+    expect(result.status).toBe(200)
+    expect((await result.json() as { data: unknown }).data).toEqual({
+      day: taipeiToday(), recipients: [{ email: identities.admin.email, counts: { birthdays: 1, itineraries: 1 } }],
+    })
+  } finally {
+    for (const id of created) await db.prepare('DELETE FROM portal_records WHERE id = ?').bind(id).run()
+    await db.prepare('DELETE FROM portal_reminders WHERE user_id = ?').bind(identities.admin.id).run()
   }
 })
 

@@ -28,11 +28,10 @@ export async function handleGallery(request: Request, path: string[], admin: boo
     : db.prepare('SELECT id FROM portal_records WHERE kind = ? AND id = ? AND (active = 1 OR ?)').bind(kind, id, Number(admin))
   if (!await parent.first()) return missing()
   if (get && !slotText) {
-    const [list, total] = await db.batch<Record<string, unknown>>([
-      db.prepare(`SELECT slot, revision, state FROM portal_gallery WHERE kind = ? AND record_id = ?
-        AND (state = 'ready' OR ?) ORDER BY slot`).bind(kind, id, Number(admin)),
-      db.prepare(usage),
-    ])
+    const slots = db.prepare(`SELECT slot, revision, state FROM portal_gallery WHERE kind = ? AND record_id = ?
+      AND (state = 'ready' OR ?) ORDER BY slot`).bind(kind, id, Number(admin))
+    if (!admin) return portalResponse(200, '查詢成功', { slots: (await slots.all()).results, usedBytes: null })
+    const [list, total] = await db.batch<Record<string, unknown>>([slots, db.prepare(usage)])
     return portalResponse(200, '查詢成功', { slots: list.results, usedBytes: total.results[0].usedBytes })
   }
   if (!slotText || (!get && !admin)) return portalResponse(405, '不支援此操作')

@@ -59,7 +59,7 @@ export async function handleHousehold(request: Request, rawId: string | undefine
         .bind(id, version, Number(includeMaintenance)).first()
       if (row) return portalResponse(200, '已刪除', true)
     } catch (error) {
-      if (photosPreventDeletion(error)) return portalResponse(409, '請先移除這筆備忘的照片')
+      if (photosPreventDeletion(error)) return portalResponse(409, '請先移除這筆備忘的照片', null, ['PHOTOS_ATTACHED'])
       throw error
     }
     if (!includeMaintenance && await db.prepare('SELECT id FROM portal_household_notes WHERE id = ? AND version = ?').bind(id, version).first()) {

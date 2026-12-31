@@ -10,7 +10,7 @@ import type { CalendarEvent } from '@/types/event'
 import { readEvent } from './records'
 import { portalResponse, readJson, requireVersion } from './http'
 
-const birthday = memberInput.pick({ birthday: true, lunarBirthday: true })
+const birthday = memberInput.pick({ birthday: true, lunarBirthday: true }).strip()
 interface Sources {
   events: CalendarEvent[]
   members: { birthday: string; lunarBirthday?: { month: number; day: number; isLeapMonth: boolean } | null }[]

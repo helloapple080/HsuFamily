@@ -32,7 +32,7 @@ export function usePrivatePhotos(kind: GalleryKind, id: string, enabled: boolean
       const { data } = await api.get<ApiResponse<unknown>>(base, { signal })
       const slots = z.array(photoSlot).max(maxPhotoSlots(kind))
       return isCloudflarePortal
-        ? z.object({ slots, usedBytes: z.number().int().nonnegative() }).parse(data.data)
+        ? z.object({ slots, usedBytes: z.number().int().nonnegative().nullable() }).parse(data.data)
         : { slots: slots.parse(data.data), usedBytes: 0 }
     },
   })

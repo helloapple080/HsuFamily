@@ -197,7 +197,7 @@ export async function handleRecords(
         .bind(area, id, version).first()
       return row ? portalResponse(200, '已刪除', true) : unmatchedVersion(db, area, id)
     } catch (error) {
-      if (photosPreventDeletion(error)) return portalResponse(409, '請先移除這筆紀錄的照片，再刪除紀錄')
+      if (photosPreventDeletion(error)) return portalResponse(409, '請先移除這筆紀錄的照片，再刪除紀錄', null, ['PHOTOS_ATTACHED'])
       throw error
     }
   }

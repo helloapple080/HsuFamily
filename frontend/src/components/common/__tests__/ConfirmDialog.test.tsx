@@ -4,6 +4,14 @@ import { describe, expect, it, vi } from 'vitest'
 import ConfirmDialog from '@/components/common/ConfirmDialog'
 
 describe('ConfirmDialog', () => {
+  it('有照片時說明解除方式，不能誤報成暫時錯誤', async () => {
+    const onConfirm = vi.fn().mockRejectedValue({ isAxiosError: true, response: { status: 409, data: { errors: ['PHOTOS_ATTACHED'] } } })
+    render(<ConfirmDialog trigger={<button>刪除備忘</button>} title="刪除備忘？" description="確定？" onConfirm={onConfirm} />)
+    await userEvent.click(screen.getByRole('button', { name: '刪除備忘' }))
+    await userEvent.click(screen.getByRole('button', { name: '確認刪除' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('請先移除這筆紀錄的照片或頭像')
+  })
+
   it('focuses cancel and closes on Escape without confirming', async () => {
     const user = userEvent.setup()
     const onConfirm = vi.fn()

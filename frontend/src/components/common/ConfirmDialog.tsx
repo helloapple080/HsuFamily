@@ -11,7 +11,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { isVersionConflict, versionConflictMessage } from '@/lib/recordVersion'
+import { deleteErrorMessage } from '@/lib/recordVersion'
 
 interface ConfirmDialogProps {
   trigger: React.ReactElement
@@ -51,7 +51,7 @@ export default function ConfirmDialog({
       await onConfirm(confirmedVersion)
       setOpen(false)
     } catch (error) {
-      setErrorMessage(isVersionConflict(error) ? versionConflictMessage : '操作失敗，請稍後再試。')
+      setErrorMessage(deleteErrorMessage(error))
     } finally {
       setIsPending(false)
     }
