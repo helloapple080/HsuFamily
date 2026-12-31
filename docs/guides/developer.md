@@ -4,7 +4,7 @@
 
 ## 私人入口網：Cloudflare／React＋Vite
 
-React SPA 與 Worker 同源，瀏覽器只呼叫 `/api/hosted`。Access 擋在站點前方；Worker 還要獨立驗證 JWT 簽章、issuer、audience，查 D1 使用資格，寫入再檢查來源和管理員角色。D1 不具 PostgreSQL RLS，也不直接提供瀏覽器存取；Worker 是授權邊界。管理員修改與刪除使用版本比對防止互蓋，寫入後重查資料，不做即時推播。
+React SPA 與 Worker 同源，瀏覽器只呼叫 `/api/hosted`。Access 擋在站點前方；Worker 還要獨立驗證 JWT 簽章、issuer、audience，查 D1 使用資格，所有寫入再驗同源；家族資料限管理員寫入，訂閱只允許本人更改自己的偏好。D1 不具 PostgreSQL RLS，也不直接提供瀏覽器存取；Worker 是授權邊界。管理員修改與刪除使用版本比對防止互蓋，寫入後重查資料，不做即時推播。
 
 送改動、檢查 GitHub Actions、發布展示或更新隔離站，請照 [CI/CD 照做手冊](ci-cd.md)。本文描述程式能力，不代表相同功能已部署。
 
@@ -49,8 +49,10 @@ macOS 若 Vitest 出現 `Cannot find native binding`，先找最內層錯誤。�
 - `FamilyCalendar`、`MonthGrid`、`AgendaDay` 用 `family-dates.ts` 合併日期，不複製資料。啟用成員才排生日，拜拜依規則、閏月及缺日判定；跨日行程含首尾，定時活動按台北日期。編輯重複活動影響整個系列。同行者從啟用成員挑選，保留當時名字，不連動改寫歷史。
 - 定位：`/calendar#YYYY-MM-DD`、`#event-UUID`、`#worship`；行程、成員與備忘用各路徑加 `#UUID`。行程可用 `GET /api/hosted/itineraries/:id` 單筆讀取。成員與規則每頁 500 筆，以回應 `Portal-Next-Record` 接續 `?after=`，游標重複或超限則明確失敗。
 - `edge/directory.ts`：兩個 POST 都驗同源、Access 與 D1。唯讀也可用 `/api/hosted/search`（1–80 字、每頁 20、關鍵字不進網址，只回分類、標題、ID 與分頁資訊；停用資料限管理員）。`/api/hosted/export` 限管理員，按 ID 讀 records／household，每頁 25 筆，含版本、修改時間及處理紀錄，不含帳號、建立者或照片。總計超過 5,000 筆或分頁內容合計超過 16 MiB、任一頁失敗即不建立下載檔。JSON 保留結構，CSV 加 BOM 和公式防護。跨頁非同一時間快照，請暫停編輯；不可取代 SQL 備份。
-- 照片：D1 只隨文字儲存連結；`DriveText` 僅將指定的 HTTPS Drive 檔案／資料夾格式變成連結，不嵌入、不抓圖、不驗雲端權限。`edge/router.ts` 的照片路由在缺少 `PHOTOS` 或 `IMAGES` 時回 503。保留舊表、處理程式或本機模擬不表示私人站已連接 R2。不要為了取消訂閱刪表或遷移資料；核對方式見 [Cloudflare 手冊](cloudflare-staging.md)。
-- 提醒：`calendar-file.ts` 在裝置建立單一 .ics：標題及時間、全天結束用次日、私人標記、提前一天顯示提醒。沒有自動寄信、同步或通知送達保證。
+- 照片：`PrivatePhotos` 按需載入，`compress-photo.ts` 只在手機或電腦解碼原圖，以畫布重編碼至最長邊 1280、300,000 bytes 內。`gallery-jpeg.ts` 拒絕附帶中繼資料、不合規尺寸與不完整的基線 JPEG；這是結構檢查，不保證所有像素可解碼，也無法消除畫面本身透露的資訊。`DriveText` 只辨識特定 Drive 網址，既有相簿不搬移。
+- `edge/gallery.ts`：`GET /api/hosted/photos/{kind}/{id}` 查清單，只有管理員需要全家用量。讀單張必須帶 `/{slot}?v={revision}`，同源登入、檢查父紀錄和可見性，私人回應不快取。`PUT` 原子預留總量和空位，KV 寫入成功才從 `pending` 切到 `ready`；`DELETE` 要帶照片版本 `If-Match`，先改 `removing` 再刪圖、釋放索引。中斷保留索引可清理。外鍵阻止刪除有照片的紀錄，回 `409 PHOTOS_ATTACHED`。重複活動用來源 ID；KV 未綁定時 SPA 不提供操作。不啟用舊 R2／Images 路徑。
+- 個人提醒：`GET/PUT /api/hosted/reminders` 僅接受已登入家人自己的類別和家務提前天數，不接受信箱或他人 ID。預設關閉，修改綁定草稿原版本；停權、換信箱或身分異動由 `0006` 觸發器清空偏好。`calendar-file.ts` 仍支援下載單次 .ics，不同步或保證通知。
+- 排程：`edge/access.ts` 以同一應用的簽章、issuer、audience、有效期及指定服務 Client ID 驗證機器 JWT，另要求空 sub 且無 email。只允許 `GET /api/hosted/digest`；家人 JWT 不可讀，機器 JWT 不能操作家族 API。`edge/digest.ts` 以台北日即時計數，不產生行事曆副本；上限為有效訂閱 50 人、每組候選查詢 500 筆，超過就拒絕整批。`scripts/family-mail.gs` 在私人 Apps Script 逐封寄送，預檢不寄信。設定及停用見[維運手冊](cloudflare-staging.md)。
 
 ### 家用備忘：Cloudflare 專屬
 
@@ -140,5 +142,5 @@ on conflict (singleton) do update set secret = excluded.secret;
 | 介面、表單、快取與請求 | `frontend/src/components/features` 和 `frontend/src/hooks`；兩個 React 入口共用，不在元件直接 fetch。 |
 | 日期規則及輸入契約 | `frontend/src/lib/hosted`；民用日期用台北時區規則，避免用瀏覽器時區解讀日期字串。 |
 | Cloudflare 身分、HTTP、D1 | `frontend/edge/access.ts`、`router.ts`、`http.ts`；`records.ts`、`household.ts`、`agenda.ts` 各處理不同資料職責，變更結構才新增 `frontend/edge/migrations`。 |
-| Next.js 回退、PostgreSQL 與照片契約 | `frontend/src/app`、`frontend/src/lib/hosted`、`supabase/migrations`；私人照片合約上限見程式，現行 Cloudflare 隔離站沒有接上傳服務。 |
+| Next.js 回退、PostgreSQL 與照片契約 | `frontend/src/app`、`frontend/src/lib/hosted`、`supabase/migrations`；私人照片合約上限見程式，不與 Cloudflare KV 共用儲存或授權。 |
 | 回歸測試與發布檢查 | `frontend/edge/tests`、各功能的 `__tests__`、`.github/workflows`；命令與 CI 規則以 [CI/CD 手冊](ci-cd.md)為準，歷史 .NET 測試不屬現行門檻。 |

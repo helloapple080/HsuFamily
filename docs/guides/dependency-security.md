@@ -4,6 +4,14 @@
 
 ## 稽核範圍與結果
 
+**2026-12-31：** `96082c8` 的開發工具完整鎖檔有 3 High、1 Moderate、2 Low，正式相依未列出公告。`83df58c` 僅在既有主版範圍內覆寫間接套件；沒有關閉掃描。查詢 npm 發布時間均超過 24 小時，保留原本的 minimatch 3.1.5。更新路徑及公告：
+
+- Wrangler → Miniflare → ws 8.23.0 → 8.23.4：[記憶體耗盡](https://github.com/advisories/GHSA-rx28-c24h-x234)、[框架解析錯誤](https://github.com/advisories/GHSA-w7p6-25gg-jppr)。
+- ESLint → @eslint/eslintrc → js-yaml 4.3.2 → 4.3.3：[資源耗盡](https://github.com/advisories/GHSA-2xrw-5p2q-h55j)。
+- @typescript-eslint/typescript-estree → minimatch 11.0.10 → 11.0.31：[編譯消耗](https://github.com/advisories/GHSA-p9q2-3w37-w9wr)、[快取鍵](https://github.com/advisories/GHSA-49wm-jrhm-7jr8)、[預設值繼承](https://github.com/advisories/GHSA-2mvf-44v5-7m6v)。
+
+`frontend/pnpm-lock.yaml`（原檔與提交一致）SHA-256 由 `e9e6a7503ab37a0a9e443bc2f0c6f2d1ec417f80d6c777e08e42ebff9ba52b0c` 變為 `3f31c5e86e14c240ead26a3cbc81f85f4659da62c8a35eba9041d99d534f55d4`。更新後 `pnpm audit:all`、`pnpm audit:prod` 未列已知漏洞；禁用安裝腳本的凍結安裝、Lint、測試、型別、建置、乾跑與[分支 CI](https://github.com/helloapple080/HsuFamily/actions/runs/52880474823) 通過。這是當日鎖檔與相容性驗證，並非保證沒有未知漏洞。
+
 **2026-12-24（工作分支）：** 完整稽核列出 1 High、1 Moderate；正式相依僅 1 Moderate。測試環境 jsdom 引入的 [parse5 高風險公告](https://github.com/advisories/GHSA-wp8c-jm64-5g84)以 8.x 範圍覆寫從 8.0.1 修至 8.1.1；[Axios 中風險公告](https://github.com/advisories/GHSA-26pv-57r2-4g6r)將最低版本調至 1.22.0，鎖檔從 1.21.1 更新至 1.23.0。保留 24 小時發布緩衝與禁止安裝腳本，凍結安裝後重跑完整與正式稽核均未列已知漏洞。這是依賴檢查，不是遭入侵的證據。發布狀態看[專案現況](../project-status.md)。
 
 **2026-12-19 追加檢查（本機）：** 同一則 [semver 中度公告](https://github.com/advisories/GHSA-rfgr-cjwv-66j6) 影響鎖檔內兩個版本。沿用 pnpm 覆寫限制，分別修至 6.3.2 和 7.8.6，不新增服務。重建鎖檔，停用安裝腳本並以凍結鎖檔安裝；`pnpm audit` 與 `pnpm audit:all` 均未列出已知漏洞。建置與測試見[專案現況](../project-status.md)，不代表線上已更新。

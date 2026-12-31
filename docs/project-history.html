@@ -54,6 +54,8 @@
 <tr><td>2026-12-18：AI 開發指引校正</td><td>依現行程式修正四項專案技能、啟動及審查流程；分開私人站、回退版與展示版。個人設定只作用於本機工作樹，未部署。</td><td><a href="guides/developer.html">開發者手冊</a>的「AI 接手與工作樹設定」與<a href="project-status.html">本機驗證</a>。</td></tr>
 <tr><td>2026-12-19：家庭首頁與行動操作</td><td>跨區搜尋、五區導覽、月曆整合、同行者、保養歷史、Drive 受限連結、日曆檔、管理員匯出。用既有資源、加私人站設定檢查，未新增付費服務或部署。</td><td><a href="guides/user.html">家人流程</a>、<a href="guides/cloudflare-staging.html">0005 及備份還原</a>、<a href="project-status.html">本機驗證與發布關卡</a>。</td></tr>
 <tr><td>2026-12-21：同站更新</td><td>依同版 CI 完成加密備份、試還原、D1 0005 及私人站更新。未切換正式資料來源、未開付費服務。</td><td><a href="guides/ci-cd.html">發布紀錄</a>及<a href="project-status.html">驗收範圍</a>。</td></tr>
+<tr><td>2026-12-24～25：儲存方案</td><td>私人站改版後確認沒有 R2 綁定或需搬移的舊照片，取消 R2 續約。</td><td><a href="guides/cloudflare-staging.html">停止訂閱與後續</a>。</td></tr>
+<tr><td>2026-12-31：站內照片與個人提醒</td><td>沿用同站，升級 D1 0006，接入私人 KV。完成每日摘要程式，寄信授權及啟用另驗。</td><td><a href="guides/ci-cd.html">發布與備份</a>、<a href="project-status.html">現況與待驗</a>。</td></tr>
 </tbody>
 </table>
 <h2 id="label-E4-BF-9D-E7-95-99-E7-9A-84-E6-B1-BA-E7-AD-96-E8-88-87-E5-8E-9F-E5-9B-A0">保留的決策與原因<span><a href="#label-E4-BF-9D-E7-95-99-E7-9A-84-E6-B1-BA-E7-AD-96-E8-88-87-E5-8E-9F-E5-9B-A0">&para;</a> <a href="#top">&uarr;</a></span></h2>
@@ -62,9 +64,9 @@
 <tbody>
 <tr><td>現有 React＋Vite，維持職責分離</td><td>需求重安全、穩定、便捷與輕量，不重框架。共用 React 功能，沒有為換框架而改用 Vue，也不為家庭流量保留額外 .NET 主機。</td></tr>
 <tr><td>一個私人網址；展示版分開</td><td>家人只要一個可記錄的入口，不買網域或主機；公開展示只用虛構資料。隔離驗收後可規劃沿用原網址，不因「正式」標籤再買一站。</td></tr>
-<tr><td>站內照片先不開</td><td>使用者要求零額外費用。不能以 R2 免費額度或預算通知當止扣，因此採 Google Drive 受限制連結的人工方式；不公開附件、不代管 Google 夾權限。</td></tr>
+<tr><td>站內縮圖與受限相簿分工</td><td>原採 Drive 連結以避開 R2 計費。2026-12-31 改用 Workers Free 專用 KV 存壓縮副本，D1 控制可見性和容量；原圖與限定少數人的相簿仍由家人管理。額度用盡就停，不開通付費儲存。</td></tr>
 <tr><td>備忘、歷年行程、月曆各管一件事</td><td>備忘回答「在哪、怎麼做」，行程回答「哪幾天做什麼」，月曆聚合「今天有什麼」。做摘要而不是複製一筆資料，修改後就不需兩處對帳。</td></tr>
-<tr><td>到期提醒先提供 Google 日曆做法</td><td>少量提醒可在本人日曆設定 Email，無須入口網寄信或授權；更改備忘時要手動更新日曆。一鍵加入、自動寄送仍是未實作選項。只有真的需要自動同步或多人寄送時，再設計帳號授權、收件名單、限額和重複寄送防護。</td></tr>
+<tr><td>提醒由本人選擇</td><td>先提供手機日曆檔，再加私人 Apps Script 選配。每天重新計算訂閱項目，只寄分類件數，避免在信箱保留家務或行程內容。不把 Access 驗證碼當作寄信服務，不公開接收任意收件人的轉寄端點。</td></tr>
 </tbody>
 </table>
 <h2 id="label-E6-AD-B7-E5-8F-B2-E6-88-90-E6-9E-9C-E7-9A-84-E9-81-A9-E7-94-A8-E7-AF-84-E5-9C-8D">歷史成果的適用範圍<span><a href="#label-E6-AD-B7-E5-8F-B2-E6-88-90-E6-9E-9C-E7-9A-84-E9-81-A9-E7-94-A8-E7-AF-84-E5-9C-8D">&para;</a> <a href="#top">&uarr;</a></span></h2>

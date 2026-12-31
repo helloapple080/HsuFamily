@@ -4,7 +4,7 @@
 
 ## 先選要做的事
 
-此頁負責建站、管理 Access 帳號、費用和 D1 備份／還原。「實際做了什麼」是按時間保留的操作日誌，不要照日期重跑。家人登入去[家人手冊](user.md)，單純更新網站去 [CI/CD 手冊](ci-cd.md)；核對今天的帳號驗收或生效版本去[專案現況](../project-status.md)。
+此頁負責建站、管理 Access 帳號、費用、D1 備份／還原、私人照片和 Email 排程。「實際做了什麼」是按時間保留的操作日誌，不要照日期重跑。家人登入去[家人手冊](user.md)，單純更新網站去 [CI/CD 手冊](ci-cd.md)；核對今天的帳號驗收或生效版本去[專案現況](../project-status.md)。
 
 ## 實際做了什麼
 
@@ -88,9 +88,9 @@ NODE_OPTIONS=--dns-result-order=ipv4first ./node_modules/.bin/wrangler \
 
 ## 日常發布與零額外費用
 
-已建好的私人站直接走 [CI/CD 第 4 節](ci-cd.md)，不要重做初始建站。每次發布前在 `frontend` 執行 `pnpm check:free`：只接受現有私人站、受保護的 workers.dev 設定形狀、停用預覽網址、靜態檔與單一 D1；拒絕額外服務、路由、排程或環境覆寫。檢查只讀本機檔案，不會替你確認 Access 政策、帳號、D1 ID、帳單或剩餘額度。沒有檔案、設定不符、帳戶額度不明或可能收費時都停下，不自動升級。首次建站未開網址的中間設定不適用此檢查。
+已建好的私人站直接走 [CI/CD 第 4 節](ci-cd.md)，不要重做建站。先核對 Workers Free、Teams Free、帳單及可用額度；可能收費、需要升級或不確定都停下。在 `frontend` 執行 `pnpm check:free` 檢查本機私人設定：指定站名、登入來源、停用預覽、靜態檔、單一 D1，可選一個 `FAMILY_MEDIA` KV 和一個 `REMINDER_CLIENT_ID`。拒絕其他服務、路由、Worker 排程及環境覆寫。通過不代表雲端帳戶、Access、額度或綁定 ID 已核對。
 
-注意：一般 `pnpm check:cloudflare` 是本機模擬，可能列出 R2 與 Images；絕不能將共用設定部署到雲端。私人站只用受控 Drive 連結與裝置端日曆檔。Drive 容量由持有人自行管理，空間不足時先整理或只記文字。
+`pnpm check:cloudflare` 只模擬 D1 與 KV。共用 `wrangler.jsonc` 的全零 ID 不能部署，私人檔 `wrangler.staging.local.jsonc` 不進 Git。現有 Drive 受限連結與裝置端日曆檔可繼續使用。
 
 ## 怎麼重做（維運者）
 
@@ -108,7 +108,7 @@ pnpm exec wrangler d1 list --json
 pnpm exec wrangler d1 create hsu-family-staging --location apac
 ```
 
-從 `wrangler.jsonc` 複製為 `wrangler.staging.local.jsonc`，把 Worker 與 D1 名稱都換成 `hsu-family-staging`、D1 ID 換成剛核對的測試 UUID。保留 `workers_dev: false`、`preview_urls: false`；刪除 `r2_buckets` 和 `images`，也不加入 `vars`、公開路由或排程。先確認設定檔被 Git 忽略、乾跑只列出 `DB`，才做後續。
+從 `wrangler.jsonc` 複製為 `wrangler.staging.local.jsonc`，把 Worker 與 D1 名稱都換成 `hsu-family-staging`、D1 ID 換成剛核對的測試 UUID。保留 `workers_dev: false`、`preview_urls: false`；先移除本機的 `kv_namespaces`，也不加入 `vars`、公開路由或排程。先確認設定檔被 Git 忽略、乾跑只列出 `DB`，才做後續。
 
 ```sh
 git check-ignore wrangler.staging.local.jsonc
@@ -120,7 +120,7 @@ pnpm exec wrangler d1 migrations list DB --remote --config wrangler.staging.loca
 
 ### 完整備份與驗證
 
-先通知暫停編輯，核對資料庫身分及當前遷移清單。保留 [D1 還原點](https://developers.cloudflare.com/d1/reference/time-travel/) 與加密 SQL。備份不進 Git 或 Obsidian，不輸出短期下載連結到日誌。先在隔離副本驗證，不對線上庫試還原。相片原檔與 Access 政策須另行管理。
+先通知暫停編輯，核對資料庫身分及當前遷移清單。保留 [D1 還原點](https://developers.cloudflare.com/d1/reference/time-travel/) 與加密 SQL。備份不進 Git 或 Obsidian，不輸出短期下載連結到日誌。先在隔離副本驗證，不對線上庫試還原。D1 不含 KV 圖檔、相片原檔、Access 政策或 Google 排程。可靠還原須另外保留這些資料和對應版本。
 
 **2026-12-21 實測：** 指定四張表的匯出可還原資料，卻少了全部 9 個自訂索引。改成整庫匯出，才還原出 9 個。使用只限本人存取的本機目錄，透過具名管線直接交由 age 加密；SQL 解密至記憶體內 SQLite。核對完整性、外鍵、索引、各表筆數及 0005 試套前後所有原欄位，全部一致。請用完整版本，勿以四表副本取代。金鑰與密文分目錄保管，兩者仍在同一裝置，後續需另作安全的離機保管。
 
@@ -138,7 +138,7 @@ sqlite3 -bail "$audit_dir/restore.sqlite" "SELECT (SELECT count(*) FROM portal_a
 shasum -a 256 "$audit_dir/backup.sql"
 ```
 
-預期第一條檢查印出 `ok`，外鍵無錯誤。記下實際自訂索引數與四表筆數，和遷移後比較；不是固定的樣本數。備份本身不進 Git 或 Obsidian。只套 `0003` 時，新備忘表為 0 筆；只套 `0004_household_dates.sql` 時，先在本機還原副本執行該 SQL，確認原紀錄和版本不變，兩個新欄位預設為空。確認遠端待套檔名正確後再執行 `migrations apply`，核對沒有待套遷移、既有表筆數不變，再部署 Worker。不必重跑舊的拜拜資料匯入。參考 [Cloudflare D1 匯入與匯出說明](https://developers.cloudflare.com/d1/best-practices/import-export-data/)。
+預期第一條檢查印出 `ok`，外鍵無錯誤。記下實際自訂索引數與各表筆數；0006 起另核對 `portal_gallery`、`portal_reminders` 和 `portal_cancel_reminders` 觸發器，和遷移後比較；不是固定的樣本數。備份本身不進 Git 或 Obsidian。只套 `0003` 時，新備忘表為 0 筆；只套 `0004_household_dates.sql` 時，先在本機還原副本執行該 SQL，確認原紀錄和版本不變，兩個新欄位預設為空。確認遠端待套檔名正確後再執行 `migrations apply`，核對沒有待套遷移、既有表筆數不變，再部署 Worker。不必重跑舊的拜拜資料匯入。參考 [Cloudflare D1 匯入與匯出說明](https://developers.cloudflare.com/d1/best-practices/import-export-data/)。
 
 ### 保養版 0005：已有 0004 的升級與核對
 
@@ -152,7 +152,18 @@ sqlite3 -bail "$audit_dir/trial.sqlite" "ATTACH '$audit_dir/restore.sqlite' AS o
 ```
 
 2. 預期 `ok`、無外鍵錯誤、兩個異常數都為 0。比對四表筆數，確認備份可讀、待套清單只有 `0005_household_maintenance.sql`，並通過同版 CI、零費用與目標確認後，才執行上面的遠端 `migrations apply`。重新列清單應為空，核對筆數、舊日期與新欄位預設值後回到 CI/CD 第 4 節。任一異常停止發布、保持停寫，不對原庫匯入舊 SQL。
-3. 正式使用後建議每週及每次改版前手動加密備份，每月在隔離副本試還原、查完整性及筆數。記錄日期、結構版本、核對結果與責任人。未設背景排程；首頁 JSON／CSV 只是可攜副本，不含身分資料及原始照片。
+3. 正式使用後建議每週及每次改版前手動加密備份，每月在隔離副本試還原、查完整性及筆數。記錄日期、結構版本、核對結果與責任人。未設自動備份；首頁 JSON／CSV 只是可攜副本，不含身分資料及原始照片。
+
+### 照片及訂閱 0006：從已有 0005 的站升級
+
+這是一次性升級。已有 0006 的原站不要重跑或重建 KV。所有遠端步驟均以 [CI/CD 第 4 節](ci-cd.md)同版綠燈、免費方案及目標確定為前提。
+
+1. 先停寫，按「完整備份與驗證」保留還原點與加密整庫備份。在**另一份本機還原副本**執行 `edge/migrations/0006_family_services.sql`，驗 `PRAGMA integrity_check;` 為 `ok`、`PRAGMA foreign_key_check;` 無輸出，原表所有欄位不變。不要對遠端 D1 執行本機專用 PRAGMA。
+2. 核對專用 KV：`pnpm exec wrangler kv namespace list --config wrangler.staging.local.jsonc`。僅首次啟用且確認不存在時，執行 `pnpm exec wrangler kv namespace create hsu-family-staging-gallery --no-update-config --config wrangler.staging.local.jsonc`。在私人設定根層加 `"kv_namespaces": [{ "binding": "FAMILY_MEDIA", "id": "<該命名空間的 32 位十六進位 ID>" }]`。別共用其他應用的儲存空間。重跑免費檢查與指定設定乾跑，逐一比對 ID。
+3. 確認遠端唯一待套為 `0006_family_services.sql` 才執行 `pnpm exec wrangler d1 migrations apply DB --remote --config wrangler.staging.local.jsonc`。重列待套清單應為空；原表筆數不變，新增兩個空表、兩個索引及一個撤銷訂閱觸發器。再備份、還原比對，異常立即停寫。完成後回到 CI/CD 第 4 節發布。
+4. 登入後在已儲存紀錄展開「照片」或「頭像」。用隔離資料驗證管理員能上傳、家人能看不能改、撤權後不能讀、舊版號不能刪新圖。不要在線上新增驗收樣本。若看不到按鈕，先重新登入再核對生效版本的綁定。
+
+**同步、備份與停用：** D1 `portal_gallery` 決定哪些圖可讀，KV 鍵為 `gallery/<revision>`。跨地點[同步可能超過 60 秒](https://developers.cloudflare.com/kv/concepts/how-kv-works/)，先稍後重試。若中斷，管理員可移除未完成項目；`pending` 須等滿 5 分鐘再試。不要直接清表或刪 KV 鍵。備份時先停寫，核對待處理項目，依 `ready` 索引將對應的 JPEG、鍵及校驗碼另存加密副本，核對筆數和大小；整庫 SQL 或首頁匯出都不能還原圖檔。移機在隔離環境配對相同索引、版本鍵及圖檔驗讀。暫停照片可備份後移除私人設定的 KV 綁定再發布，保留命名空間和索引；停用期間不可直接刪除附圖紀錄。重新綁定務必用原 ID。
 
 ### 重做登入與固定網址
 
@@ -171,6 +182,17 @@ sqlite3 -bail "$audit_dir/trial.sqlite" "ATTACH '$audit_dir/restore.sqlite' AS o
 }
 ```
 
+## 選配：開啟或暫停每日 Email
+
+登入驗證碼與每日提醒是兩件事。以下須由可信任的寄件帳號持有人授權；未完成時不宣稱會自動寄信。全程不買網域、寄信方案或付費排程。若先前已完成，先核對現況，不要建立第二套。
+
+1. **準備寄件人。** 由本人用同意寄信的帳號開 [Apps Script](https://script.google.com/)，新增不共用的獨立專案，將 `frontend/scripts/family-mail.gs` 完整貼到程式碼編輯器並儲存，時區選 `Asia/Taipei`。不部署成網頁，不加共用編輯者。收件人會看見寄件信箱，寄件帳號可接觸收件信箱與分類件數。
+2. **限定排程身分。** 在 Zero Trust → Access 建立一個專用 [Service Token](https://developers.cloudflare.com/cloudflare-one/access-controls/service-credentials/service-tokens/)，設到期日並私下記錄換發時間。在**原站同一個 Access 應用**另加 `Service Auth` 政策，Include 只選 `Service Token` 的這一枚，保留家人原有 Allow 政策。不可選 Any Service Token、Everyone 或 Bypass。不要給排程 D1 帳號、管理員或部署權限。
+3. **保存設定。** 在 Apps Script「專案設定 → 指令碼屬性」填三項：`PORTAL_ORIGIN` 是私人設定中完整的 HTTPS 來源，不加結尾斜線；`CLIENT_ID`、`CLIENT_SECRET` 分別是剛才的 Client ID 與密鑰。密鑰只放指令碼屬性，不放原始碼、Worker、Git、對話或截圖。只將同一個 Client ID 填到私人設定的 `vars.REMINDER_CLIENT_ID`，保留既有變數，按 CI/CD 第 4 節重新發布。
+4. **先不寄信。** 本人手動執行 `checkFamilyDigest`，核對並授權網路請求與寄信，在「執行項目」確認成功。預檢成功不代表已寄出；遇登入重導或失敗，查來源、Access 政策、權杖期限和兩邊 ID，不放寬權限。Worker 驗簽後只讓指定排程讀 `GET /api/hosted/digest`；一般登入者不能取名單，排程不能讀家族紀錄。不得把回應或權杖寫進日誌。
+5. **設定每日觸發器。** 在「觸發條件」新增唯一一個 `sendFamilyDigest` → 時間驅動 → 每日 → 台灣上午 8 至 9 點。[實際執行時間不是整點保證](https://developers.google.com/apps-script/guides/triggers/installable)。本人在首頁「我的 Email 提醒」選類別並儲存，等有真實符合項目的那天核對執行結果與信件。不要用手動正式寄送來測試：它會寄給當日所有符合條件且已訂閱的家人。
+6. **故障與停用。** 沒有符合項目就不寄。已開始寄送便先記錄台北日期 `ATTEMPTED_DAY`，中斷也不自動重送，勿手動清除。只停一位請本人退訂；撤權須同時停用 D1 資格。整體暫停先停用或移除觸發器，撤下專用 Service Auth 政策並撤銷權杖，再移除指令碼連線屬性及 `vars.REMINDER_CLIENT_ID`，依同一流程發布並驗證原登入照常。既有偏好仍保留，重啟前核對訂閱與寄件人。
+
 ## 費用與超量處理
 
 **允許功能暫停，不允許付費續用。** 入口網依 Workers Free 及 Zero Trust 免費方案設計，不連接 R2／Images。超出每日請求或讀寫額度就等下次重置（每天台灣時間上午 8 點，UTC 00:00）；儲存容量不會每日重置，滿了先停寫、備份與核對，不能自動清資料。Cloudflare 的 Billing → Billable usage 只反映已統計期間，另查 Subscriptions、Spend limits 和各產品用量。實查日期與範圍見[專案現況](../project-status.md)。
@@ -180,6 +202,8 @@ sqlite3 -bail "$audit_dir/trial.sqlite" "ATTACH '$audit_dir/restore.sqlite' AS o
 | [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) | 每日 10 萬請求，每次 CPU 10 毫秒。日請求額度用完，超量請求會受限；維持 Free，不為超量自動升級。 |
 | [D1 Free 用量](https://developers.cloudflare.com/d1/platform/pricing/) · [容量](https://developers.cloudflare.com/d1/platform/limits/) | 每日讀 500 萬列、寫 10 萬列；帳戶總 5 GB，單庫 500 MB。列數不是請求數。用量到頂時相關查詢或寫入失敗；先看 D1 指標及查詢讀寫列數，不升級。 |
 | [Access Free](https://www.cloudflare.com/plans/zero-trust-services/) · [席次管理](https://developers.cloudflare.com/cloudflare-one/team-and-resources/users/seat-management/) | 用量以 Zero Trust 方案和帳戶席次為準，不是以網站瀏覽次數計。新增家人前先確認可用席次；不足時不自動加購。 |
+| [Workers KV Free](https://developers.cloudflare.com/kv/platform/pricing/) | 帳戶共享 1 GB；每天讀 10 萬次，寫入、刪除、列舉各 1,000 次。本站按索引位元組總量（含處理中）達 800 MB 提醒、達 900 MB 停止新增；會超過 900 MB 的單筆也拒絕。這不是帳戶硬上限，實際可用空間可能更少。 |
+| [Google Apps Script 配額](https://developers.google.com/apps-script/guides/services/quotas) | 一般個人帳號每天 100 位收件人，依 Google 配額週期，不套用 Cloudflare 重置時間。本站最多 50 位有效已訂閱者；超過、資料超出安全上限或剩餘收件額度不足就暫停，不切付費管道。 |
 | [R2](https://developers.cloudflare.com/r2/pricing/#free-tier)／[Images](https://developers.cloudflare.com/images/pricing/) | 不接。R2 帳戶用量超出免費額度可收費；不能以免費用量當成止扣。若帳戶為其他用途另有訂閱，不能把此專案不綁定解讀成整個帳戶不會扣款。 |
 
 [Cloudflare 支出限制](https://developers.cloudflare.com/billing/manage/spend-management/)只適用支援的產品操作，不是整個帳戶的硬上限；[預算警報](https://developers.cloudflare.com/billing/manage/budget-alerts/)是通知。用 `workers.dev`，不買網域、主機、額外常駐站或寄信服務。正式使用門檻見[專案現況](../project-status.md)。

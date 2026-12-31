@@ -37,6 +37,17 @@
 
 <h2 id="label-E7-A8-BD-E6-A0-B8-E7-AF-84-E5-9C-8D-E8-88-87-E7-B5-90-E6-9E-9C">稽核範圍與結果<span><a href="#label-E7-A8-BD-E6-A0-B8-E7-AF-84-E5-9C-8D-E8-88-87-E7-B5-90-E6-9E-9C">&para;</a> <a href="#top">&uarr;</a></span></h2>
 
+<p><strong>2026-12-31：</strong> <code>96082c8</code> 的開發工具完整鎖檔有 3 High、1 Moderate、2 Low，正式相依未列出公告。<code>83df58c</code> 僅在既有主版範圍內覆寫間接套件；沒有關閉掃描。查詢 npm 發布時間均超過 24 小時，保留原本的 minimatch 3.1.5。更新路徑及公告：</p>
+<ul><li>
+<p>Wrangler → Miniflare → ws 8.23.0 → 8.23.4：<a href="https://github.com/advisories/GHSA-w7p6-25gg-jppr">記憶體耗盡}[https://github.com/advisories/GHSA-rx28-c24h-x234]、{框架解析錯誤</a>。</p>
+</li><li>
+<p>ESLint → @eslint/eslintrc → js-yaml 4.3.2 → 4.3.3：<a href="https://github.com/advisories/GHSA-2xrw-5p2q-h55j">資源耗盡</a>。</p>
+</li><li>
+<p>@typescript-eslint/typescript-estree → minimatch 11.0.10 → 11.0.31：<a href="https://github.com/advisories/GHSA-2mvf-44v5-7m6v">編譯消耗}[https://github.com/advisories/GHSA-p9q2-3w37-w9wr]、{快取鍵}[https://github.com/advisories/GHSA-49wm-jrhm-7jr8]、{預設值繼承</a>。</p>
+</li></ul>
+
+<p><code>frontend/pnpm-lock.yaml</code>（原檔與提交一致）SHA-256 由 <code>e9e6a7503ab37a0a9e443bc2f0c6f2d1ec417f80d6c777e08e42ebff9ba52b0c</code> 變為 <code>3f31c5e86e14c240ead26a3cbc81f85f4659da62c8a35eba9041d99d534f55d4</code>。更新後 <code>pnpm audit:all</code>、<code>pnpm audit:prod</code> 未列已知漏洞；禁用安裝腳本的凍結安裝、Lint、測試、型別、建置、乾跑與<a href="https://github.com/helloapple080/HsuFamily/actions/runs/52880474823">分支 CI</a> 通過。這是當日鎖檔與相容性驗證，並非保證沒有未知漏洞。</p>
+
 <p><strong>2026-12-24（工作分支）：</strong> 完整稽核列出 1 High、1 Moderate；正式相依僅 1 Moderate。測試環境 jsdom 引入的 <a href="https://github.com/advisories/GHSA-wp8c-jm64-5g84">parse5 高風險公告</a>以 8.x 範圍覆寫從 8.0.1 修至 8.1.1；<a href="https://github.com/advisories/GHSA-26pv-57r2-4g6r">Axios 中風險公告</a>將最低版本調至 1.22.0，鎖檔從 1.21.1 更新至 1.23.0。保留 24 小時發布緩衝與禁止安裝腳本，凍結安裝後重跑完整與正式稽核均未列已知漏洞。這是依賴檢查，不是遭入侵的證據。發布狀態看<a href="../project-status.html">專案現況</a>。</p>
 
 <p><strong>2026-12-19 追加檢查（本機）：</strong> 同一則 <a href="https://github.com/advisories/GHSA-rfgr-cjwv-66j6">semver 中度公告</a> 影響鎖檔內兩個版本。沿用 pnpm 覆寫限制，分別修至 6.3.2 和 7.8.6，不新增服務。重建鎖檔，停用安裝腳本並以凍結鎖檔安裝；<code>pnpm audit</code> 與 <code>pnpm audit:all</code> 均未列出已知漏洞。建置與測試見<a href="../project-status.html">專案現況</a>，不代表線上已更新。</p>

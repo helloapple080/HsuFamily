@@ -6,7 +6,7 @@ tags: [HsuFamily, documentation, Obsidian]
 
 # 許氏入口網文件中心
 
-- **第一次使用？** [家人手機圖解](guides/user.md) 從收驗證碼開始，示範找水塔、查拜拜、換濾芯。
+- **第一次使用？** [家人手機圖解](guides/user.md) 從收驗證碼開始，示範找水塔、查拜拜、換濾芯、傳照片及設定提醒。
 - **負責管帳號？** [家族管理者手冊](guides/owner.md) 說明加人、停權、查費用、留副本和排除故障。
 - **維護程式或交給 AI？** 先看[專案現況](project-status.md)及[開發者手冊](guides/developer.md)。歷史紀錄不能代替現行手冊。
 

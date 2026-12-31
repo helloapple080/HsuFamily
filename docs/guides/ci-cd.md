@@ -2,13 +2,13 @@
 
 [專案現況](../project-status.md) · [開發者手冊](developer.md) · [家人使用手冊](user.md) · [Cloudflare 實作紀錄](cloudflare-staging.md) · [套件安全](dependency-security.md) · [瀏覽器版](ci-cd.html)
 
-CI 是「送出程式後自動檢查」；CD 是「把通過檢查的版本交付到網站」。**在這個專案，CI 綠燈不等於私人站已更新。** 目前保留 Cloudflare Workers Free＋Access＋D1；不新增部署權杖、不接 R2／Images、不切換正式站。Vercel／Supabase 只保留作回退評估，不是這條發布流程；Resend 和自訂網域目前不用。
+CI 是「送出程式後自動檢查」；CD 是「把通過檢查的版本交付到網站」。**在這個專案，CI 綠燈不等於私人站已更新。** 目前保留 Cloudflare Workers Free＋Access＋D1＋私人照片 KV；不新增部署權杖、不接 R2／Images、不切換正式站。Vercel／Supabase 只保留作回退評估，不是這條發布流程；Resend 和自訂網域目前不用。
 
 ## 1. 先認清三個目的地
 
 1. **工作分支 `codex/cloudflare-react`：** 推送會跑程式檢查，不會發布公開展示或私人站。程式和本文以這個分支為準，`main` 不是同一個版本。
 2. **公開 [GitHub Pages 展示站](https://helloapple080.github.io/HsuFamily/)：** 對 `main` 送出 PR 會組建及檢查展示；只有程式推到 `main` 且組建成功，才自動部署。永遠只放虛構資料、唯讀、不含登入或私人 API。不要為了更新私人測試站推送 `main`。
-3. **私人 [Cloudflare 測試站](https://hsu-family-staging.helloapple080.workers.dev/)：** 維運者確認 CI 綠燈後，用本機 Wrangler 手動發布；Access 白名單、D1、Worker 都是測試專用。沒有 GitHub → Cloudflare 自動部署，也沒有正式切換。
+3. **私人 [Cloudflare 測試站](https://hsu-family-staging.helloapple080.workers.dev/)：** 維運者確認 CI 綠燈後，用本機 Wrangler 手動發布；現有站與公開展示隔離，請把所有內容當作真實家庭資料保護。沒有 GitHub → Cloudflare 自動部署，也沒有正式切換。
 
 ## 2. 第一次準備與日常開發
 
@@ -49,7 +49,7 @@ pnpm build:pages && pnpm test:pages
 pnpm test edge/tests/access-lifecycle.test.ts
 ```
 
-確認該檔全部通過，包括月曆摘要只給核准家人且不含備忘全文、唯讀拒寫、未核准拒讀、停權後舊權杖拒讀、管理員跨站寫入遭拒，以及備忘權限、筆數限制、日期和舊客戶端相容性。測試使用合成簽章權杖、實際 Worker API 與 [Wrangler 本機 D1](https://developers.cloudflare.com/workers/wrangler/api/#getplatformproxy)。完整 `pnpm test` 和 CI 都會執行；不需真實信箱或雲端 D1，也不算真人登入或手機驗收。
+本機以合成登入權杖和 [Wrangler 的 D1／KV 模擬](https://developers.cloudflare.com/workers/wrangler/api/#getplatformproxy)檢查：未核准、停權、跨站和唯讀修改家族資料均遭拒；月曆不外洩全文；新舊備忘相容；照片驗格式、容量及刪除版本；唯讀家人可設定自己的提醒，排程身分不能讀家族內容。完整 `pnpm test` 和 CI 另跑 `edge/tests/digest.test.ts`、`scripts/family-mail.test.mjs`、`scripts/free-profile.test.mjs`、`spa/family-services.test.tsx`。不接遠端資料庫、不寄真信，不能取代真機與登入後驗收。
 
 改完用 `git status`、`git diff` 確認只有這次的檔案，再用 `git add <這次修改的實際檔案>`、英文 Conventional Commit 訊息提交，最後執行 `git push origin codex/cloudflare-react`。不要加入 `.env`、`wrangler.staging.local.jsonc`、權杖、D1 匯出、驗證碼、信箱或原始照片。新開的一般工作分支不在 CI 的推送名單裡；若要走 PR 檢查，先核對目標為 `main`，但不要未經驗收就合併。
 
@@ -116,10 +116,10 @@ pnpm exec wrangler deployments status --config wrangler.staging.local.jsonc
 pnpm exec wrangler d1 migrations list DB --remote --config wrangler.staging.local.jsonc
 ```
 
-2. 核對乾跑輸出：Worker 與 D1 名稱是 `hsu-family-staging`，資料庫綁定只有 `DB`，其他只有 Access／來源的三個變數；`preview_urls` 為 `false`，無 R2、Images、排程或自訂網域。抄下目前 Worker version ID 到私密維運筆記。若發現待套 D1 遷移，不要接著執行下方部署：先做測試備份和還原演練，確認新舊版本與資料結構相容，才依隔離手冊另行套用及驗證。純前端、文件更新不要重跑資料遷移。
+2. 核對乾跑輸出：Worker 和 D1 均為 `hsu-family-staging`，保留 `DB`、三個登入與來源變數、已啟用的 `FAMILY_MEDIA`（專用 KV）。選配 Email 才有 `REMINDER_CLIENT_ID`，不應出現服務密鑰。若綁定增減或識別碼不符就停；`preview_urls` 必須是 `false`，無 R2、Images、Worker 排程或自訂網域。將前一版 Worker ID、設定及需保留的資料另行加密備份。
 
-   家庭首頁及保養版**必須先套用 `0005_household_maintenance.sql`**，不是純前端更新。照[隔離站手冊](cloudflare-staging.md)先在本機還原副本驗證欄位及版本，保留原備份，再核對唯一待套遷移、核准的資料庫、升級後筆數與完整性。重新跑第 1 步，待套為零才可往下。
-3. 確認沒有要回復或升級的提示後，僅在真的有私站程式變更時執行發布。文件更新不必部署。
+   **有待套遷移就先停在這裡。** 家庭保養需 `0005`，照片及個人提醒另需 `0006_family_services.sql`。照 [Cloudflare 手冊](cloudflare-staging.md)「完整備份與驗證」及對應升級段落，停寫、試還原、核對差異後才套用。再跑第 1 步，待套為零才往下。日常發布不重建 KV、不重跑舊遷移。
+3. 若程式或已核准的私人設定有變更，確認沒有升級提示後才發布；只改文件不用部署。執行後重查 `deployments status`，對照發布回報與流量；不一致就先停止驗收。
 
 ```sh
 pnpm exec wrangler deploy --config wrangler.staging.local.jsonc
@@ -135,7 +135,7 @@ curl -sS --max-time 15 -o /dev/null -w '%{http_code}\n' "$stage_url/api/hosted/a
 
 5. 白名單管理員登入，確認身分正確；若沒有行事曆資料，預期顯示空白。家用備忘版本須驗證匿名 `/household`、`/api/hosted/household` 都回 `302`；登入後從底部導覽開啟，檢查表單的兩個選填日期欄和取消按鈕，無須寫入假資料。日期排序、跨年、寫入和唯讀先用本機隔離測試；真實家人帳號和手機鍵盤另驗。記下「日期／Git SHA／CI 連結／前後 Worker 版本／測試結果／仍未驗收項目」。CI 綠燈不能代替這些驗收。 新版從根網址確認五區與搜尋、月曆七欄及跨日定位、行程同行者、保養預覽與取消、受限 Drive 連結、日曆匯入、只有管理員看得到匯出。涉及寫入、下載或分享的測試先用隔離假資料；不在私人庫塞樣本。
 
-6. 回退前先停寫、備份並保存新版變更；`0003` 建備忘表，`0004` 加日期，`0005` 加週期與歷史。舊版看不到全部欄位，還可能刪除整筆紀錄。只回退相容 Worker，維持停寫直到核對版本及資料，不刪欄位、不覆寫現有庫。
+6. 另核對匿名 `/calendar` 與 `/api/hosted/` 下的 `photos/household`、`digest`、`reminders` 都被 Access 擋下；這不代表照片已可讀或信件已送出。照 [Cloudflare 手冊](cloudflare-staging.md)分驗照片與 Email。回退先停寫、暫停寄信觸發器、保留新資料；只回退相容 Worker。若回到沒有照片介面的舊版，應保持停寫，已附照片的原紀錄有外鍵保護，不能為了刪除而清表。
 
 行程區間與月曆摘要不需要資料遷移。用本機隔離資料驗證跨月或跨年行程、只查行程結束當天仍找得到、備忘有到期日才出現。隔離站線上驗收時，匿名開啟 `/api/hosted/agenda` 應導向 Access；管理員可先確認搜尋欄、行程表單及月曆選日，沒有測試資料時不必寫入正式或臨時紀錄。
 
@@ -171,6 +171,10 @@ pnpm exec wrangler rollback PREVIOUS_VERSION_ID --config wrangler.staging.local.
 如果未登入居然看得到私人內容、目標接錯，或 D1 遷移無法回復，先停寫並關閉測試站的 `workers.dev` 路由。Access 登入保護要保留，預覽網址要保持關閉，不要為了讓畫面恢復而停用登入保護。先保全資料與紀錄，依 [Cloudflare 實作紀錄](cloudflare-staging.md)處理備份及隔離還原，不要自動覆蓋資料庫。
 
 ## 6. 歷次發布驗證紀錄
+
+2026-12-31（同日修正版）：[a3ded34 的 CI](https://github.com/helloapple080/HsuFamily/actions/runs/52904648106) 兩項均成功。補驗完整成員生日摘要、提醒草稿原版本及有照片的刪除提示；唯讀清單不再掃描全家容量。確認乾淨副本、同 SHA、既有 KV 和 D1、免費設定及無待套遷移，乾跑後更新。`83df58c` → `a3ded34`，100% 流量，以下八路徑複查均先導向 Access。未重跑資料遷移，未啟用 Google 排程。
+
+2026-12-31（台北時間）：[83df58c 的 CI](https://github.com/helloapple080/HsuFamily/actions/runs/52880474823) 前端及供應鏈均成功。核對 Workers Free／Teams Free、當期用量和目標，乾淨副本依鎖檔安裝、建置、`check:free` 與乾跑。原站新增專用 KV `FAMILY_MEDIA`，僅套用 `0006`，未接 R2／Images，未變更家人名單。前後整庫加密備份均已在本機還原，完整性、外鍵正常，舊四表逐筆一致，自訂索引 9 → 11，新表皆空，撤權觸發器存在，待套為零。`286c935` → `83df58c`，新版承接 100% 流量，版本識別碼只留本機。匿名首頁、月曆、備忘、身分與備忘 API、照片、摘要及提醒共八路徑都回 `302` 導向 Access。寄信程式隨版交付，發布當下未授權或啟用；後續驗收以[專案現況](../project-status.md)為準。
 
 2026-12-24（台北時間）：比對 [286c935 的 CI](https://github.com/helloapple080/HsuFamily/actions/runs/51479440813)、遠端分支與乾淨副本。兩項 CI 成功，離線凍結安裝後重跑 232 項測試、Lint、型別及建置。確認免費方案與本期用量，`check:free` 與指定私人設定的乾跑通過，只有原 D1 和三個變數，無待套遷移。記下舊版後於 09:12 在原站發布，核對新版本與部署回報一致、流量 100%。未重跑 0005、變更權限或合併 `main`。匿名檢查及待驗事項見[專案現況](../project-status.md)。
 
