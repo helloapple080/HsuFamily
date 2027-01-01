@@ -194,9 +194,13 @@ pnpm archive local
 family_backup="$HOME/Library/Application Support/HsuFamily-Archive"
 rclone config create hsufamily-drive drive scope drive.file --config "$family_backup/drive.conf" --no-output
 chmod 600 "$family_backup/drive.conf"
-rclone config userinfo hsufamily-drive: --config "$family_backup/drive.conf" --drive-scope drive.file
+rclone mkdir hsufamily-drive:HsuFamily-Archive-v1 --config "$family_backup/drive.conf" --drive-scope drive.file
+rclone lsjson hsufamily-drive: --config "$family_backup/drive.conf" --drive-scope drive.file --drive-skip-shortcuts --drive-auth-owner-only --metadata --drive-metadata-permissions read --include '/HsuFamily-Archive-v1' --include '/HsuFamily-Archive-v1/'
+# 只在唯一目標是資料夾、owner 為指定帳號、permissions 只有該擁有者時才執行：
 pnpm archive activate
 ```
+
+實測此版 rclone 的 Google Drive 後端不支援 `config userinfo`，請以上述資料夾中繼資料核對，不要分享含個資的原始輸出。原機工具已改用相同檢查。Google 登入頁的權限是「透過此應用程式使用的特定檔案」，不是只限該路徑；備份程式才負責限定資料夾。rclone 的共用 OAuth 用戶端已公告退場，這次成功不代表未來不會中斷。若失效，先保住本機備份，依 [rclone 說明](https://rclone.org/drive/#making-your-own-client-id)評估專用用戶端，使用相同最小權限，核對舊檔可見性並試還原後再切換。不要為了找回舊檔開放整顆硬碟。
 
 ### 排程、失敗與取回
 

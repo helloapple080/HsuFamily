@@ -35,15 +35,17 @@
 
 <p><a href="README.html">文件中心</a> · <a href="project-history.html">專案沿革</a> · <a href="project-status.html">瀏覽器版</a></p>
 
-<p><strong>最近一次發布：2027-01-01（台北）。</strong> <a href="https://hsu-family-staging.helloapple080.workers.dev/">原私人站</a> 已更新至 <code>1522947</code>，D1 0007、KV 縮圖與 Mac 加密備份已生效。Google Drive 尚待本人選帳號授權；雲端原圖選項維持停用。自動寄信未啟用。</p>
+<p><strong>最近一次發布：2027-01-01（台北）。</strong> <a href="https://hsu-family-staging.helloapple080.workers.dev/">原私人站</a> 已更新至 <code>1522947</code>，D1 0007、KV 縮圖與 Mac 加密備份已生效。當日另啟用 Google Drive，首次完整備份回讀還原成功，管理員可選擇備份原圖。自動寄信未啟用。</p>
 
 <h2 id="label-2027-01-01+-E5-8A-A0-E5-AF-86-E5-82-99-E4-BB-BD-E8-88-87-E5-8E-9F-E5-9C-96">2027-01-01 加密備份與原圖<span><a href="#label-2027-01-01+-E5-8A-A0-E5-AF-86-E5-82-99-E4-BB-BD-E8-88-87-E5-8E-9F-E5-9C-96">&para;</a> <a href="#top">&uarr;</a></span></h2>
 <ul><li>
 <p><strong>已驗：</strong> 原站 100% 流量，九處匿名請求導向 Access。升級前後 D1 加密還原、六張既有表逐筆一致。Mac 登入及每天 09:15 執行；首次完整和手動觸發增量均還原成功，站內狀態表為僅本機。當日核對 Workers Free、Teams Free，本期帳務頁列出的使用費 US$0.00；R2 顯示 1 月 16 日到期，本站未綁定。未升級方案。</p>
 </li><li>
-<p><strong>測試邊界：</strong> 261 項網站、35 項備份測試通過，含實際 age、JWE、SQLite、模擬 Drive 故障與回讀。Lint、型別、完整與正式依賴稽核、建置和 <a href="guides/ci-cd.html">CI</a> 通過。線上原本無站內照片，未新增測試圖。未實測真機、Google 授權、網路回讀、隔天定時喚醒或真實原圖的 Worker CPU。</p>
+<p><strong>測試邊界：</strong> 261 項網站、35 項備份測試通過，含實際 age、JWE、SQLite、模擬 Drive 故障與回讀。Lint、型別、完整與正式依賴稽核、建置和 <a href="guides/ci-cd.html">CI</a> 通過。線上無站內照片，未新增測試圖。未實測真機、隔天定時喚醒、長期權杖更新或真實原圖的 Worker CPU。</p>
 </li><li>
-<p><strong>下一步：</strong> 按<a href="guides/cloudflare-staging.html">維運手冊</a>授權、確認備份帳號及首次回讀。最近 48 小時內雲端驗證有效，管理員才可單次勾選備份 4 MiB 內的原圖。日常縮圖不依賴 Google。請保留手機原圖並另存兩把私鑰的安全離線副本。</p>
+<p><strong>同日接通雲端：</strong> 核對 Google 授權範圍為 drive.file，指定私人資料夾只有擁有者權限。真實 D1 快照與清單已加密上傳、獨立下載、解密還原。再以 Mac 排程手動觸發雲端增量備份，結束碼 0，站內狀態表確認為 verified。最近 48 小時內雲端驗證有效，管理員才可單次勾選備份 4 MiB 內的原圖。日常縮圖不依賴 Google。</p>
+</li><li>
+<p><strong>下一步：</strong> 保留手機原檔並另存兩把私鑰的安全離線副本。依<a href="guides/cloudflare-staging.html">維運手冊</a>追蹤 rclone 共用 OAuth 用戶端退場風險；不要在未驗證舊備份可讀前更換授權。</p>
 </li></ul>
 
 <h2 id="label-2026-12-31+-E7-85-A7-E7-89-87-E8-88-87-E6-8F-90-E9-86-92">2026-12-31 照片與提醒<span><a href="#label-2026-12-31+-E7-85-A7-E7-89-87-E8-88-87-E6-8F-90-E9-86-92">&para;</a> <a href="#top">&uarr;</a></span></h2>
