@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest'
+import { generateKeyPairSync } from 'node:crypto'
 import { checkProfile } from './free-profile.mjs'
 
 const allowed = {
@@ -25,4 +26,12 @@ it('只允許私人站與單一 D1；不接受額外服務、預覽、替代資�
     { vars: { ...allowed.vars, PORTAL_ORIGIN: 'https://family.example.org' } }]) {
     expect(checkProfile({ ...allowed, ...change })).toBe(false)
   }
+})
+
+it('原圖備份僅允許 RSA-3072 DER SPKI 公鑰，不接受私鑰或無效設定', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 3072 })
+  const valid = (value) => checkProfile({ ...allowed, vars: { ...allowed.vars, ARCHIVE_RECIPIENT: value } })
+  expect(valid(publicKey.export({ type: 'spki', format: 'der' }).toString('base64'))).toBe(true)
+  expect(valid(privateKey.export({ type: 'pkcs8', format: 'der' }).toString('base64'))).toBe(false)
+  expect(valid(Buffer.alloc(422).toString('base64'))).toBe(false)
 })

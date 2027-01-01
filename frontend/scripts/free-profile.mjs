@@ -1,4 +1,13 @@
 import { z } from 'zod'
+import { createPublicKey } from 'node:crypto'
+
+function isRecipient(value) {
+  try {
+    const key = createPublicKey({ key: Buffer.from(value, 'base64'), format: 'der', type: 'spki' })
+    return key.asymmetricKeyType === 'rsa' && key.asymmetricKeyDetails.modulusLength === 3072 &&
+      key.export({ type: 'spki', format: 'der' }).toString('base64') === value
+  } catch { return false }
+}
 
 // 採允許清單：未知服務、路由及環境覆寫一律交給維運者先確認。
 const profile = z.strictObject({
@@ -10,6 +19,7 @@ const profile = z.strictObject({
     ACCESS_ISSUER: z.string().regex(/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/),
     ACCESS_AUDIENCE: z.string().regex(/^[0-9a-f]{64}$/),
     REMINDER_CLIENT_ID: z.string().regex(/^[a-f0-9]{32}\.access$/).optional(),
+    ARCHIVE_RECIPIENT: z.base64().max(600).refine(isRecipient).optional(),
   }),
   kv_namespaces: z.tuple([z.strictObject({
     binding: z.literal('FAMILY_MEDIA'), id: z.string().regex(/^[0-9a-f]{32}$/),

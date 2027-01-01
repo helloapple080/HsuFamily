@@ -12,7 +12,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
-    exclude: ['**/node_modules/**', '**/._*'],
+    exclude: ['**/node_modules/**', '**/._*', 'scripts/archive/**/*.test.mjs'],
     restoreMocks: true,
     coverage: {
       provider: 'v8',

@@ -45,6 +45,13 @@ jobs:
         working-directory: frontend
         run: pnpm test
 
+      - name: Verify offline archive and simulated Drive (no cloud credentials)
+        working-directory: frontend
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends age
+          pnpm test:archive
+
       - name: Verify Cloudflare React and Worker bundles without deployment
         working-directory: frontend
         run: pnpm check:cloudflare

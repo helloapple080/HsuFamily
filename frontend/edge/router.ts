@@ -12,6 +12,7 @@ type PortalUser = NonNullable<Awaited<ReturnType<typeof readPortalUser>>>
 export interface PortalEnv extends AccessSettings {
   DB?: D1Database
   FAMILY_MEDIA?: KVNamespace
+  ARCHIVE_RECIPIENT?: string
   REMINDER_CLIENT_ID?: string
   PHOTOS?: R2Bucket
   IMAGES?: ImagesBinding
@@ -79,9 +80,12 @@ export function createPortal(deps: PortalDependencies) {
       if (area === 'agenda' && path.length === 0 && read) return await handleAgenda(request, env.DB)
       if (isRecordArea(area) && path.length <= 1) return await deps.records(request, area, path[0], user, env.DB)
       if (area === 'photos' && path.length >= 2 && path.length <= 3) {
-        if (env.FAMILY_MEDIA) return await handleGallery(request, path, user.role === 'Admin', env.DB, env.FAMILY_MEDIA)
+        if (env.FAMILY_MEDIA) return await handleGallery(request, path, user.role === 'Admin', env.DB, env.FAMILY_MEDIA, env.ARCHIVE_RECIPIENT)
         if (!env.PHOTOS || !env.IMAGES) return portalResponse(503, '照片服務尚未設定')
         return await deps.photos(request, path, user, env.DB, env.PHOTOS, env.IMAGES)
+      }
+      if (area === 'photos' && path.length === 4 && path[3] === 'original' && env.FAMILY_MEDIA) {
+        return await handleGallery(request, path, user.role === 'Admin', env.DB, env.FAMILY_MEDIA, env.ARCHIVE_RECIPIENT)
       }
       return portalResponse(404, '找不到功能')
     } catch {

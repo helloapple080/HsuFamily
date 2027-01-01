@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose'
+import { compactDecrypt, exportJWK, generateKeyPair, SignJWT, type JWK } from 'jose'
+import { createHash } from 'node:crypto'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getPlatformProxy, unstable_splitSqlQuery, type PlatformProxy } from 'wrangler'
 import { z } from 'zod'
@@ -65,6 +66,7 @@ beforeAll(async () => {
     .bind(recordId, note.category, note.title, note.location, note.details, identities.admin.id).run()
   await migrate('0005_household_maintenance.sql')
   await migrate('0006_family_services.sql')
+  await migrate('0007_originals.sql')
   migratedNote = await db.prepare('DELETE FROM portal_household_notes WHERE id = ? RETURNING *').bind(recordId).first()
   await db.prepare("INSERT INTO portal_records (id, kind, payload, created_by) VALUES (?, 'worship', ?, ?)")
     .bind(recordId, JSON.stringify(worship), identities.admin.id).run()
@@ -152,6 +154,89 @@ it('私照限同源管理員寫入、檢查內容與版本，保護原紀錄並�
   expect((await call('admin', path + '/1', 'DELETE', origin, {}, '"' + rev + '"')).status).toBe(200)
   expect((await call('reader', url)).status).toBe(404)
 })
+
+it('只有同源管理員能為現有預覽暫存加密原圖，兩者共用容量，歸檔後移除預覽不影響備份', async () => {
+  const path = '/api/hosted/photos/worship/' + recordId
+  const { publicKey, privateKey } = await generateKeyPair('RSA-OAEP-256', { modulusLength: 3072 })
+  const recipient = Buffer.from(await crypto.subtle.exportKey('spki', publicKey)).toString('base64')
+  const env = { ...bindings(), ARCHIVE_RECIPIENT: recipient }
+  const list = async (who: Identity) => (await worker.fetch(new Request(origin + path, {
+    headers: { 'Cf-Access-Jwt-Assertion': tokens.get(who)! },
+  }), env)).json()
+  expect(await list('admin')).toMatchObject({ data: { archiveRecipient: recipient } })
+  expect(await list('reader')).not.toHaveProperty('data.archiveRecipient')
+  expect(await (await call('admin', path)).json()).not.toHaveProperty('data.archiveRecipient')
+  await database().prepare("INSERT INTO portal_archive_status VALUES (1,1234567890,'drive_error')").run()
+  expect(await list('admin')).toMatchObject({ data: { archiveStatus: { checkedAt: 1234567890, result: 'drive_error' } } })
+  expect(await list('reader')).not.toHaveProperty('data.archiveStatus')
+
+  const jpeg = await sharp({ create: { width: 3, height: 3, channels: 3, background: 'red' } }).jpeg().toBuffer()
+  const preview = (slot: number) => worker.fetch(new Request(origin + path + '/' + slot, {
+    method: 'PUT', headers: { Origin: origin, 'Content-Type': 'image/jpeg', 'Cf-Access-Jwt-Assertion': tokens.get('admin')! },
+    body: new Uint8Array(jpeg),
+  }), env)
+  const { data: { revision } } = z.object({ data: z.object({ revision: z.uuid() }) }).parse(await (await preview(1)).json())
+  const original = await sharp(jpeg).withExif({ IFD0: { Artist: 'synthetic' } }).jpeg().toBuffer()
+  const { encryptOriginal } = await import('@/lib/hosted/encrypt-original')
+  const file = new File([new Uint8Array(original)], 'private.jpg', { type: 'image/jpeg' })
+  const jwe = await encryptOriginal(file, recipient, revision)
+  const { plaintext, protectedHeader } = await compactDecrypt(jwe, privateKey)
+  expect(Buffer.from(plaintext)).toEqual(original)
+  expect(protectedHeader).toEqual({ kid: revision, cty: 'image/jpeg', alg: 'RSA-OAEP-256', enc: 'A256GCM' })
+  await expect(encryptOriginal(new File([new Uint8Array(4 * 1024 * 1024 + 1)], 'large.jpg', { type: 'image/jpeg' }),
+    recipient, revision)).rejects.toThrow()
+  await expect(encryptOriginal(file, 'invalid', revision)).rejects.toThrow()
+  const match = '"' + revision + '"'
+  const upload = (body: BodyInit, headers: Record<string, string> = {}, recipientKey: string | undefined = recipient) =>
+    worker.fetch(new Request(origin + path + '/1/original', {
+      method: 'PUT', headers: { Origin: origin, 'Cf-Access-Jwt-Assertion': tokens.get('admin')!, 'If-Match': match,
+        'Content-Type': 'application/jose', 'X-Archive-Recipient': recipient, ...headers }, body,
+    }), { ...env, ARCHIVE_RECIPIENT: recipientKey })
+  const remove = () => call('admin', path + '/1', 'DELETE', origin, {}, match)
+  expect((await upload(jwe, {}, '')).status).toBe(503)
+  expect((await upload(jwe, { Origin: 'https://other.test' })).status).toBe(403)
+  expect((await upload(jwe, { 'Cf-Access-Jwt-Assertion': tokens.get('reader')! })).status).toBe(403)
+  expect((await upload(jwe, { 'If-Match': '' })).status).toBe(428)
+  const db = database()
+  await db.prepare('DELETE FROM portal_archive_status').run()
+  expect((await upload(jwe)).status).toBe(503)
+  for (const [result, age] of [['drive_error', 1], ['local', 1], ['failed', 1], ['verified', 172801], ['verified', -3600]]) {
+    await db.prepare('INSERT OR REPLACE INTO portal_archive_status VALUES (1, unixepoch() - ?, ?)').bind(age, result).run()
+    expect((await upload(jwe)).status).toBe(503)
+  }
+  await db.prepare("INSERT OR REPLACE INTO portal_archive_status VALUES (1, unixepoch(), 'verified')").run()
+  expect((await upload(jwe, { 'X-Archive-Recipient': 'old' })).status).toBe(409)
+  const stale = crypto.randomUUID()
+  expect((await upload(await encryptOriginal(file, recipient, stale), { 'If-Match': '"' + stale + '"' })).status).toBe(409)
+  expect((await upload(await encryptOriginal(file, recipient, stale))).status).toBe(415)
+  expect((await upload(new Uint8Array(original))).status).toBe(415)
+  expect((await upload(jwe + '=')).status).toBe(415)
+  expect((await upload(jwe, { 'Content-Length': String(6 * 1024 * 1024 + 1) })).status).toBe(413)
+  const limit = galleryLimits.stop
+  const total = jpeg.length + jwe.length
+  const row = () => db.prepare('SELECT * FROM portal_originals WHERE revision = ?').bind(revision).first()
+  try {
+    Object.assign(galleryLimits, { stop: total - 1 })
+    expect((await upload(jwe)).status).toBe(507)
+    Object.assign(galleryLimits, { stop: total })
+    expect((await upload(jwe)).status).toBe(201)
+    expect((await preview(2)).status).toBe(507)
+    expect(await list('admin')).toMatchObject({ data: { usedBytes: total, slots: [{ originalState: 'ready' }] } })
+    expect(await list('reader')).not.toHaveProperty('data.slots.0.originalState')
+  } finally { Object.assign(galleryLimits, { stop: limit }) }
+  expect(await row()).toMatchObject({ revision, bytes: jwe.length, sha256: createHash('sha256').update(jwe).digest('hex'), state: 'ready' })
+  expect((await upload(await encryptOriginal(file, recipient, revision))).status).toBe(409)
+  expect(await env.FAMILY_MEDIA?.get('original/' + revision)).toBe(jwe)
+  expect((await call('admin', path + '/1/original')).status).toBe(405)
+  expect((await remove()).status).toBe(409)
+  for (const state of ['pending', 'removing', 'archived']) {
+    await db.prepare('UPDATE portal_originals SET state = ? WHERE revision = ?').bind(state, revision).run()
+    expect(await list('admin')).toMatchObject({ data: { slots: [{ originalState: state }], usedBytes: state === 'archived' ? jpeg.length : total } })
+    expect((await remove()).status).toBe(state === 'archived' ? 200 : 409)
+  }
+  expect(await row()).toMatchObject({ revision, state: 'archived' })
+  expect(await env.FAMILY_MEDIA?.get('original/' + revision)).toBe(jwe)
+}, 15000)
 
 it('訂閱限本人、版本保護，排程只回數量，完成後立即消失，機器不能看家族內容', async () => {
   const path = '/api/hosted/reminders'

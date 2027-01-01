@@ -3,16 +3,16 @@ import { checkJpeg } from '@/lib/hosted/gallery-jpeg'
 import { galleryLimits, maxPhotoSlots } from '@/lib/hosted/photo-contract'
 import { portalResponse } from './http'
 import { LimitExceeded, readBounded } from './photos'
+import { activeRecipient, galleryUsage as usage, stageOriginal } from './originals'
 
 const kinds = z.enum(['members', 'worship', 'itineraries', 'events', 'household'])
 const missing = () => portalResponse(404, '查無紀錄或照片')
 const conflict = () => portalResponse(409, '照片已更新或正在處理，請重新載入')
 const full = () => portalResponse(507, '家庭照片已達安全容量，請先移除舊照片')
 const key = (revision: string) => 'gallery/' + revision
-const usage = 'SELECT coalesce(sum(bytes), 0) AS usedBytes FROM portal_gallery'
 
-export async function handleGallery(request: Request, path: string[], admin: boolean, db: D1Database, kv: KVNamespace) {
-  const [kind, id, slotText] = path
+export async function handleGallery(request: Request, path: string[], admin: boolean, db: D1Database, kv: KVNamespace, recipient?: string) {
+  const [kind, id, slotText, original] = path
   if (!kinds.safeParse(kind).success || !z.uuid().safeParse(id).success) return missing()
   const params = new URL(request.url).searchParams
   const slot = Number(slotText)
@@ -20,6 +20,7 @@ export async function handleGallery(request: Request, path: string[], admin: boo
     return portalResponse(400, '無效的照片位置')
   }
   const get = request.method === 'GET'
+  if (original && (request.method !== 'PUT' || !admin)) return portalResponse(405, '不支援此操作')
   if (params.size && (!get || !slotText || params.size !== 1 || !z.uuid().safeParse(params.get('v')).success)) {
     return portalResponse(400, '照片版本不正確')
   }
@@ -28,11 +29,19 @@ export async function handleGallery(request: Request, path: string[], admin: boo
     : db.prepare('SELECT id FROM portal_records WHERE kind = ? AND id = ? AND (active = 1 OR ?)').bind(kind, id, Number(admin))
   if (!await parent.first()) return missing()
   if (get && !slotText) {
-    const slots = db.prepare(`SELECT slot, revision, state FROM portal_gallery WHERE kind = ? AND record_id = ?
-      AND (state = 'ready' OR ?) ORDER BY slot`).bind(kind, id, Number(admin))
-    if (!admin) return portalResponse(200, '查詢成功', { slots: (await slots.all()).results, usedBytes: null })
-    const [list, total] = await db.batch<Record<string, unknown>>([slots, db.prepare(usage)])
-    return portalResponse(200, '查詢成功', { slots: list.results, usedBytes: total.results[0].usedBytes })
+    if (!admin) {
+      const slots = await db.prepare(`SELECT slot, revision, state FROM portal_gallery WHERE kind = ? AND record_id = ?
+        AND state = 'ready' ORDER BY slot`).bind(kind, id).all()
+      return portalResponse(200, '查詢成功', { slots: slots.results, usedBytes: null })
+    }
+    const archiveRecipient = await activeRecipient(recipient)
+    const slots = db.prepare(`SELECT g.slot, g.revision, g.state, o.state AS originalState FROM portal_gallery g
+      LEFT JOIN portal_originals o ON o.revision = g.revision WHERE g.kind = ? AND g.record_id = ? ORDER BY g.slot`).bind(kind, id)
+    const queries = [slots, db.prepare(usage)]
+    if (archiveRecipient) queries.push(db.prepare('SELECT checked_at AS checkedAt, result FROM portal_archive_status WHERE id = 1'))
+    const [list, total, last] = await db.batch<Record<string, unknown>>(queries)
+    return portalResponse(200, '查詢成功', { slots: list.results, usedBytes: total.results[0].usedBytes,
+      archiveRecipient, archiveStatus: last?.results[0] })
   }
   if (!slotText || (!get && !admin)) return portalResponse(405, '不支援此操作')
   if (get) {
@@ -49,12 +58,14 @@ export async function handleGallery(request: Request, path: string[], admin: boo
       'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin',
     } })
   }
-  if (request.method === 'DELETE') {
+  if (request.method === 'DELETE' || original) {
     const revision = /^"([a-f0-9-]+)"$/.exec(request.headers.get('If-Match') ?? '')?.[1]
     if (!revision || !z.uuid().safeParse(revision).success) return portalResponse(428, '請提供照片版本')
+    if (original) return stageOriginal(request, db, kv, kind, id, slot, revision, recipient)
     // 先從可讀清單移除，再刪 KV；中斷可以按原版本重試，不會碰到新照片。
     const row = await db.prepare(`UPDATE portal_gallery SET state = 'removing'
       WHERE kind = ? AND record_id = ? AND slot = ? AND revision = ?
+        AND NOT EXISTS (SELECT 1 FROM portal_originals WHERE revision = portal_gallery.revision AND state <> 'archived')
         AND (state <> 'pending' OR created_at < unixepoch() - 300) RETURNING revision`)
       .bind(kind, id, slot, revision).first()
     if (!row) return conflict()
