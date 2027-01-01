@@ -18,6 +18,7 @@ pnpm audit:all
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm lint
 pnpm test
+pnpm test:archive
 pnpm check:cloudflare
 pnpm exec wrangler d1 migrations apply DB --local
 pnpm dev:cloudflare
@@ -53,6 +54,14 @@ macOS 若 Vitest 出現 `Cannot find native binding`，先找最內層錯誤。�
 - `edge/gallery.ts`：`GET /api/hosted/photos/{kind}/{id}` 查清單，只有管理員需要全家用量。讀單張必須帶 `/{slot}?v={revision}`，同源登入、檢查父紀錄和可見性，私人回應不快取。`PUT` 原子預留總量和空位，KV 寫入成功才從 `pending` 切到 `ready`；`DELETE` 要帶照片版本 `If-Match`，先改 `removing` 再刪圖、釋放索引。中斷保留索引可清理。外鍵阻止刪除有照片的紀錄，回 `409 PHOTOS_ATTACHED`。重複活動用來源 ID；KV 未綁定時 SPA 不提供操作。不啟用舊 R2／Images 路徑。
 - 個人提醒：`GET/PUT /api/hosted/reminders` 僅接受已登入家人自己的類別和家務提前天數，不接受信箱或他人 ID。預設關閉，修改綁定草稿原版本；停權、換信箱或身分異動由 `0006` 觸發器清空偏好。`calendar-file.ts` 仍支援下載單次 .ics，不同步或保證通知。
 - 排程：`edge/access.ts` 以同一應用的簽章、issuer、audience、有效期及指定服務 Client ID 驗證機器 JWT，另要求空 sub 且無 email。只允許 `GET /api/hosted/digest`；家人 JWT 不可讀，機器 JWT 不能操作家族 API。`edge/digest.ts` 以台北日即時計數，不產生行事曆副本；上限為有效訂閱 50 人、每組候選查詢 500 筆，超過就拒絕整批。`scripts/family-mail.gs` 在私人 Apps Script 逐封寄送，預檢不寄信。設定及停用見[維運手冊](cloudflare-staging.md)。
+
+### 原圖與備份（0007）
+
+- `PrivatePhotos` 和 `usePrivatePhotos` 先保存預覽，再依單次勾選載入 `encrypt-original.ts`。瀏覽器以既有 jose 加密，JWE 採 RSA-OAEP-256 / A256GCM，版本為 kid。原圖限 4 MiB；失敗不重送預覽。Google 授權、備份私鑰都不進瀏覽器或 Worker。
+- `edge/originals.ts` 僅接受管理員同源 `PUT /api/hosted/photos/{kind}/{id}/{slot}/original`：`application/jose`、`If-Match` 雙引號包住預覽 UUID、`X-Archive-Recipient` 必須與部署公鑰一致。檢查最近 48 小時內的雲端驗證、封裝、版本與 6 MiB 請求上限。Worker 看不到原圖，實際解密驗證在本機。D1 先原子占位與計算容量，再寫 KV `original/<revision>`。沒有原圖 GET。
+- `portal_originals`：pending（待確認）→ ready（已暫存）→ removing（雲端獨立還原成功，清理暫存中）→ archived（只留備份與索引）。只有 archived 不占 KV 預算；其他狀態阻擋預覽移除。歸檔不會刪預覽。管理員照片清單另有公鑰、各張原圖狀態和 `portal_archive_status`；一般家人讀不到。
+- `scripts/archive/`：cli 只負責設定及命令，cloudflare 操作 D1／KV，snapshot 用 age 和 SHA-256 建立、驗證與解密不可變檔案，drive 透過 rclone 只傳密文，workflow 負責驗收後清理。每日是整庫 SQL 加照片增量，不是交易日誌。備份先檢查 SQLite 外鍵、完整性、結構、JPEG 解碼與原圖認證標籤；雲端先核對密文，再於首次、每週完整或有待歸檔項目時獨立回讀。備份保留歷史，不是刪除同步。
+- 本機測試需 Node 22、age 和 age-keygen。執行 `pnpm test:archive`，含錯誤金鑰、缺檔、授權設定、空間不足、同名檔、跨版本及完整還原流程。Drive 用測試替身，不能作為真實授權證據。實機設定、暫停與取回見[維運手冊](cloudflare-staging.md)。
 
 ### 家用備忘：Cloudflare 專屬
 

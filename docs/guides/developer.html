@@ -50,6 +50,7 @@ pnpm audit:all
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm lint
 pnpm test
+pnpm test:archive
 pnpm check:cloudflare
 pnpm exec wrangler d1 migrations apply DB --local
 pnpm dev:cloudflare</pre>
@@ -93,6 +94,19 @@ pnpm dev:cloudflare</pre>
 <p>個人提醒：<code>GET/PUT /api/hosted/reminders</code> 僅接受已登入家人自己的類別和家務提前天數，不接受信箱或他人 ID。預設關閉，修改綁定草稿原版本；停權、換信箱或身分異動由 <code>0006</code> 觸發器清空偏好。<code>calendar-file.ts</code> 仍支援下載單次 .ics，不同步或保證通知。</p>
 </li><li>
 <p>排程：<code>edge/access.ts</code> 以同一應用的簽章、issuer、audience、有效期及指定服務 Client ID 驗證機器 JWT，另要求空 sub 且無 email。只允許 <code>GET /api/hosted/digest</code>；家人 JWT 不可讀，機器 JWT 不能操作家族 API。<code>edge/digest.ts</code> 以台北日即時計數，不產生行事曆副本；上限為有效訂閱 50 人、每組候選查詢 500 筆，超過就拒絕整批。<code>scripts/family-mail.gs</code> 在私人 Apps Script 逐封寄送，預檢不寄信。設定及停用見<a href="cloudflare-staging.html">維運手冊</a>。</p>
+</li></ul>
+
+<h3 id="label-E5-8E-9F-E5-9C-96-E8-88-87-E5-82-99-E4-BB-BD-EF-BC-880007-EF-BC-89">原圖與備份（0007）<span><a href="#label-E5-8E-9F-E5-9C-96-E8-88-87-E5-82-99-E4-BB-BD-EF-BC-880007-EF-BC-89">&para;</a> <a href="#top">&uarr;</a></span></h3>
+<ul><li>
+<p><code>PrivatePhotos</code> 和 <code>usePrivatePhotos</code> 先保存預覽，再依單次勾選載入 <code>encrypt-original.ts</code>。瀏覽器以既有 jose 加密，JWE 採 RSA-OAEP-256 / A256GCM，版本為 kid。原圖限 4 MiB；失敗不重送預覽。Google 授權、備份私鑰都不進瀏覽器或 Worker。</p>
+</li><li>
+<p><code>edge/originals.ts</code> 僅接受管理員同源 <code>PUT /api/hosted/photos/{kind}/{id}/{slot}/original</code>：<code>application/jose</code>、<code>If-Match</code> 雙引號包住預覽 UUID、<code>X-Archive-Recipient</code> 必須與部署公鑰一致。檢查最近 48 小時內的雲端驗證、封裝、版本與 6 MiB 請求上限。Worker 看不到原圖，實際解密驗證在本機。D1 先原子占位與計算容量，再寫 KV <code>original/&lt;revision&gt;</code>。沒有原圖 GET。</p>
+</li><li>
+<p><code>portal_originals</code>：pending（待確認）→ ready（已暫存）→ removing（雲端獨立還原成功，清理暫存中）→ archived（只留備份與索引）。只有 archived 不占 KV 預算；其他狀態阻擋預覽移除。歸檔不會刪預覽。管理員照片清單另有公鑰、各張原圖狀態和 <code>portal_archive_status</code>；一般家人讀不到。</p>
+</li><li>
+<p><code>scripts/archive/</code>：cli 只負責設定及命令，cloudflare 操作 D1／KV，snapshot 用 age 和 SHA-256 建立、驗證與解密不可變檔案，drive 透過 rclone 只傳密文，workflow 負責驗收後清理。每日是整庫 SQL 加照片增量，不是交易日誌。備份先檢查 SQLite 外鍵、完整性、結構、JPEG 解碼與原圖認證標籤；雲端先核對密文，再於首次、每週完整或有待歸檔項目時獨立回讀。備份保留歷史，不是刪除同步。</p>
+</li><li>
+<p>本機測試需 Node 22、age 和 age-keygen。執行 <code>pnpm test:archive</code>，含錯誤金鑰、缺檔、授權設定、空間不足、同名檔、跨版本及完整還原流程。Drive 用測試替身，不能作為真實授權證據。實機設定、暫停與取回見<a href="cloudflare-staging.html">維運手冊</a>。</p>
 </li></ul>
 
 <h3 id="label-E5-AE-B6-E7-94-A8-E5-82-99-E5-BF-98-EF-BC-9ACloudflare+-E5-B0-88-E5-B1-AC">家用備忘：Cloudflare 專屬<span><a href="#label-E5-AE-B6-E7-94-A8-E5-82-99-E5-BF-98-EF-BC-9ACloudflare+-E5-B0-88-E5-B1-AC">&para;</a> <a href="#top">&uarr;</a></span></h3>

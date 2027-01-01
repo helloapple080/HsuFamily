@@ -88,7 +88,7 @@ NODE_OPTIONS=--dns-result-order=ipv4first ./node_modules/.bin/wrangler \
 
 ## 日常發布與零額外費用
 
-已建好的私人站直接走 [CI/CD 第 4 節](ci-cd.md)，不要重做建站。先核對 Workers Free、Teams Free、帳單及可用額度；可能收費、需要升級或不確定都停下。在 `frontend` 執行 `pnpm check:free` 檢查本機私人設定：指定站名、登入來源、停用預覽、靜態檔、單一 D1，可選一個 `FAMILY_MEDIA` KV 和一個 `REMINDER_CLIENT_ID`。拒絕其他服務、路由、Worker 排程及環境覆寫。通過不代表雲端帳戶、Access、額度或綁定 ID 已核對。
+已建好的私人站直接走 [CI/CD 第 4 節](ci-cd.md)，不要重做建站。先核對 Workers Free、Teams Free、帳單及可用額度；可能收費、需要升級或不確定都停下。在 `frontend` 執行 `pnpm check:free` 檢查本機私人設定：指定站名、登入來源、停用預覽、靜態檔、單一 D1，可選一個 `FAMILY_MEDIA` KV、原圖公鑰 `ARCHIVE_RECIPIENT` 和一個 `REMINDER_CLIENT_ID`。拒絕其他服務、路由、Worker 排程及環境覆寫。通過不代表雲端帳戶、Access、額度或綁定 ID 已核對。
 
 `pnpm check:cloudflare` 只模擬 D1 與 KV。共用 `wrangler.jsonc` 的全零 ID 不能部署，私人檔 `wrangler.staging.local.jsonc` 不進 Git。現有 Drive 受限連結與裝置端日曆檔可繼續使用。
 
@@ -152,7 +152,7 @@ sqlite3 -bail "$audit_dir/trial.sqlite" "ATTACH '$audit_dir/restore.sqlite' AS o
 ```
 
 2. 預期 `ok`、無外鍵錯誤、兩個異常數都為 0。比對四表筆數，確認備份可讀、待套清單只有 `0005_household_maintenance.sql`，並通過同版 CI、零費用與目標確認後，才執行上面的遠端 `migrations apply`。重新列清單應為空，核對筆數、舊日期與新欄位預設值後回到 CI/CD 第 4 節。任一異常停止發布、保持停寫，不對原庫匯入舊 SQL。
-3. 正式使用後建議每週及每次改版前手動加密備份，每月在隔離副本試還原、查完整性及筆數。記錄日期、結構版本、核對結果與責任人。未設自動備份；首頁 JSON／CSV 只是可攜副本，不含身分資料及原始照片。
+3. 每次改版前另外備份，記錄日期、結構版本、核對結果與責任人。0007 的本機排程見下節。首頁 JSON／CSV 只是可攜副本，不含身分資料及原始照片。
 
 ### 照片及訂閱 0006：從已有 0005 的站升級
 
@@ -164,6 +164,59 @@ sqlite3 -bail "$audit_dir/trial.sqlite" "ATTACH '$audit_dir/restore.sqlite' AS o
 4. 登入後在已儲存紀錄展開「照片」或「頭像」。用隔離資料驗證管理員能上傳、家人能看不能改、撤權後不能讀、舊版號不能刪新圖。不要在線上新增驗收樣本。若看不到按鈕，先重新登入再核對生效版本的綁定。
 
 **同步、備份與停用：** D1 `portal_gallery` 決定哪些圖可讀，KV 鍵為 `gallery/<revision>`。跨地點[同步可能超過 60 秒](https://developers.cloudflare.com/kv/concepts/how-kv-works/)，先稍後重試。若中斷，管理員可移除未完成項目；`pending` 須等滿 5 分鐘再試。不要直接清表或刪 KV 鍵。備份時先停寫，核對待處理項目，依 `ready` 索引將對應的 JPEG、鍵及校驗碼另存加密副本，核對筆數和大小；整庫 SQL 或首頁匯出都不能還原圖檔。移機在隔離環境配對相同索引、版本鍵及圖檔驗讀。暫停照片可備份後移除私人設定的 KV 綁定再發布，保留命名空間和索引；停用期間不可直接刪除附圖紀錄。重新綁定務必用原 ID。
+
+### 0007：加密備份、原圖及還原
+
+**先看目前狀態。** 以[專案現況](../project-status.md)及站內管理員的「最近排程」為準。網站不需 Mac 開機；備份需要這台 Mac 的登入工作階段、網路、Wrangler 授權與足夠磁碟。沒有自動升級、公開相簿、寄信或刪除歷史備份。本機和雲端都要定期看容量。
+
+**原機第一次接通 Drive**
+
+1. Finder 按 Command＋Shift＋G，前往 `~/Library/Application Support/HsuFamily-Archive`。雙擊「啟用 Google Drive 備份.command」。確認說明後輸入 `GO`。只在 Google 畫面選要保管全家備份的私人帳號及授權，別將驗證碼貼進聊天。若要求整顆硬碟存取、付費或帳號不符，取消。
+2. 工具會在本機顯示帳號。確定正確才輸入 `YES`。它先做完整備份，確認剩餘容量，使用私人 `HsuFamily-Archive-v1` 資料夾。只傳加密檔，清單最後寫入。首次必須從雲端重新下載到獨立目錄、解密驗證成功，才會開啟日後同步。
+3. 重新展開照片區，應見「雲端已驗證」。仍是「僅本機備份」、失敗或超過 48 小時就不要丟掉原圖。原圖選項會被鎖住，預覽仍可使用。備份資料夾不可開共用。登入網站、Codex 連接的雲端硬碟、相簿連結與 Email 寄信授權均不能替代這次同意。
+
+**重建環境或改版（原機已設定就不要重做）**
+
+1. 取與站台同一已通過 CI 的乾淨版本；在 `frontend` 依鎖檔安裝，備妥 Node 22、age／age-keygen、OpenSSL、rclone。複製已核准的私人 Wrangler 設定到 Git 忽略位置。核對帳戶、D1、KV、登入來源。依[CI/CD](ci-cd.md)跑檢查。不要把排程指向臨時目錄或可隨時變動的開發分支。
+2. 本機設定 `HSU_ARCHIVE_KEYS` 指向專案外、本人所有且權限 700 的目錄；內含 `recovery.agekey`（age）和 `original.pem`（RSA 3072），均 600。**原站一定沿用原鑰**，另留離線密封副本。只有首建時才用 `age-keygen -o` 和 `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out` 產生至對應新檔。只把下列輸出的公開部分放到私人設定的 `vars.ARCHIVE_RECIPIENT`；私鑰不進網站、Git、雲端備份或日誌。
+
+```sh
+openssl pkey -in "$HSU_ARCHIVE_KEYS/original.pem" -pubout -outform DER | openssl base64 -A
+pnpm check:free
+pnpm test:archive
+pnpm archive local
+```
+
+3. 從 0006 升級：確認已備份並依前節在隔離還原副本試套 `edge/migrations/0007_originals.sql`。確認六張應用表相同、外鍵與完整性正常，唯一新增兩張空表為 `portal_originals` 和 `portal_archive_status`。只有待套清單正好是 0007，才按 0006 節同一條 migrations apply 命令執行。重跑本機備份、比對和待套檢查，再發布。回退 Worker 時保留表及暫存，先停用上傳並確認待處理索引，不要以舊版直接移除附圖。
+4. 僅在新機並由備份擁有者操作：以下用獨立設定檔與 [Google drive.file](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) 範圍，不使用其他 remote。若已有設定不要重建。更換 OAuth 應用可能看不到舊檔，見 [rclone Drive](https://rclone.org/drive/#drive-file)。核對登入帳號後才執行最後一行。
+
+```sh
+family_backup="$HOME/Library/Application Support/HsuFamily-Archive"
+rclone config create hsufamily-drive drive scope drive.file --config "$family_backup/drive.conf" --no-output
+chmod 600 "$family_backup/drive.conf"
+rclone config userinfo hsufamily-drive: --config "$family_backup/drive.conf" --drive-scope drive.file
+pnpm archive activate
+```
+
+### 排程、失敗與取回
+
+- 本機 LaunchAgent：`~/Library/LaunchAgents/local.hsufamily.archive.plist`。登入載入及 Mac 當地時間每天 09:15 執行 `node scripts/archive/cli.mjs daily`。固定 Node 與工作目錄，環境帶上述金鑰目錄及工具搜尋路徑。換機或更新時先停排程，核對乾淨版本、工具、私鑰與路徑，再用 `plutil -lint` 驗證 plist。執行下面對應的**單行**，不要連續照抄全部。
+
+```sh
+# 檢查 runs、last exit code（0 表示成功），再看備份主目錄 daily.log、daily-errors.log 及 latest.json
+launchctl print "gui/$(id -u)/local.hsufamily.archive"
+# 已載入時手動補跑
+launchctl kickstart "gui/$(id -u)/local.hsufamily.archive"
+# 暫停前確認未在執行
+launchctl bootout "gui/$(id -u)" "$HOME/Library/LaunchAgents/local.hsufamily.archive.plist"
+# 恢復時才執行，載入即跑一次
+launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/local.hsufamily.archive.plist"
+```
+
+- 每次整庫備份、只重抓新照片；首次、台北星期日或距完整成功已滿七天則完整重讀可用 KV。每次本機還原，啟用 Drive 後每次核對密文；完整備份或有待處理原圖時另做雲端還原。驗證成功只清掉已確認歸檔的原圖暫存，不清除預覽。每次啟用只上傳當次快照所需的檔案，不補傳既往歷史清單。
+- 授權到期、容量未知或不足、摘要不符、照片未完、同名衝突時停止；站內可能顯示舊時間。先查 `pnpm exec wrangler whoami`、登入狀態、網路、Drive 空間和檔案權限；不要購買空間。若偵測 `running` 殘留，先確認無備份程序才移走空鎖目錄。完好的 pending 原圖可在下次排程校驗後恢復；缺檔或損毀要核對原檔，不直接清除。首次啟用失敗需重新跑 activate。備份不自動輪替，資料多時需另規劃保留策略。
+- `pnpm archive verify <清單檔名>` 驗本機；`pnpm archive restore <清單檔名>` 從 Drive 隔離下載演練後移除演練副本，兩者均不覆蓋正式 D1。清單為 `snapshots` 下的 `manifest-….age`，不是完整路徑。災難復原時先保留整份可信的密文至新機 snapshots，不要只取清單。以 age 解開清單得資料庫檔、照片鍵與檔名映射，在隔離環境還原 SQL 與相同 KV 版本鍵，核對筆數、登入、角色、圖片、外鍵後另行決定切換。
+- `pnpm archive extract <清單檔名> <照片版本 UUID>` 由已驗證本機快照另存原始位元組至主目錄的 `recovered-版本.bin`，不覆寫同名檔。版本由隔離還原後的照片索引查詢。這是明文，可能含位置，確認類型後再改副檔名，交給授權人並妥善保管。
 
 ### 重做登入與固定網址
 

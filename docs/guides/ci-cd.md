@@ -27,13 +27,14 @@ pnpm --version
 
 若 `pnpm --version` 不是專案鎖定版本，或機器沒有 Corepack，核對 `packageManager` 後，按 [pnpm 官方安裝說明](https://pnpm.io/11.x/installation)安裝該版本再確認。同一個工作樹首次換 pnpm 主版時，套件管理器可能重建可重新安裝的 `node_modules`；若要保留舊版本環境，在另一個工作樹安裝，不要為了排除版本錯誤重生鎖檔。
 
-在 `frontend` 執行：
+備份測試另需 `age` 和 `age-keygen`。安裝後先驗 `age --version`、`age-keygen --version`。在 `frontend` 執行：
 
 ```sh
 pnpm audit:all
 pnpm install --frozen-lockfile --ignore-scripts
 pnpm lint
 pnpm test
+pnpm test:archive
 pnpm exec tsc --noEmit
 pnpm check:cloudflare
 pnpm build
@@ -118,7 +119,7 @@ pnpm exec wrangler d1 migrations list DB --remote --config wrangler.staging.loca
 
 2. 核對乾跑輸出：Worker 和 D1 均為 `hsu-family-staging`，保留 `DB`、三個登入與來源變數、已啟用的 `FAMILY_MEDIA`（專用 KV）。選配 Email 才有 `REMINDER_CLIENT_ID`，不應出現服務密鑰。若綁定增減或識別碼不符就停；`preview_urls` 必須是 `false`，無 R2、Images、Worker 排程或自訂網域。將前一版 Worker ID、設定及需保留的資料另行加密備份。
 
-   **有待套遷移就先停在這裡。** 家庭保養需 `0005`，照片及個人提醒另需 `0006_family_services.sql`。照 [Cloudflare 手冊](cloudflare-staging.md)「完整備份與驗證」及對應升級段落，停寫、試還原、核對差異後才套用。再跑第 1 步，待套為零才往下。日常發布不重建 KV、不重跑舊遷移。
+   **有待套遷移就先停在這裡。** 家庭保養需 `0005`，照片及個人提醒另需 `0006_family_services.sql`，本版照片清單及容量查詢即使沒開 Drive 也需 `0007_originals.sql`。啟用備份時乾跑多一個 `ARCHIVE_RECIPIENT`，只准公開金鑰。照 [Cloudflare 手冊](cloudflare-staging.md)「完整備份與驗證」及對應升級段落，停寫、試還原、核對差異後才套用。再跑第 1 步，待套為零才往下。日常發布不重建 KV、不重跑舊遷移。
 3. 若程式或已核准的私人設定有變更，確認沒有升級提示後才發布；只改文件不用部署。執行後重查 `deployments status`，對照發布回報與流量；不一致就先停止驗收。
 
 ```sh
@@ -171,6 +172,8 @@ pnpm exec wrangler rollback PREVIOUS_VERSION_ID --config wrangler.staging.local.
 如果未登入居然看得到私人內容、目標接錯，或 D1 遷移無法回復，先停寫並關閉測試站的 `workers.dev` 路由。Access 登入保護要保留，預覽網址要保持關閉，不要為了讓畫面恢復而停用登入保護。先保全資料與紀錄，依 [Cloudflare 實作紀錄](cloudflare-staging.md)處理備份及隔離還原，不要自動覆蓋資料庫。
 
 ## 6. 歷次發布驗證紀錄
+
+2027-01-01（台北）：[1522947 的 CI](https://github.com/helloapple080/HsuFamily/actions/runs/53098701086) 前端及供應鏈成功。CI 增加 Ubuntu 安裝 age，執行 `pnpm test:archive`，不連帳戶。已核對免費方案、原站、D1 和 KV；同 SHA 乾淨副本依鎖檔建置與乾跑。升級前先在記憶體還原試套，再套唯一待套的 0007，前後加密還原核對六張原表與既有結構相同，新增兩空表，完整性與外鍵正常，無待套。原站由 a3ded34 更新至 1522947，100% 流量、綁定一致，新增原圖公鑰。匿名首頁、月曆、備忘、身分、備忘 API、照片、原圖、摘要、提醒九處均為 302 到 Access。未登入寫入或使用真實照片測試；Google 授權與 Mac 排程見[現況](../project-status.md)。
 
 2026-12-31（同日修正版）：[a3ded34 的 CI](https://github.com/helloapple080/HsuFamily/actions/runs/52904648106) 兩項均成功。補驗完整成員生日摘要、提醒草稿原版本及有照片的刪除提示；唯讀清單不再掃描全家容量。確認乾淨副本、同 SHA、既有 KV 和 D1、免費設定及無待套遷移，乾跑後更新。`83df58c` → `a3ded34`，100% 流量，以下八路徑複查均先導向 Access。未重跑資料遷移，未啟用 Google 排程。
 
