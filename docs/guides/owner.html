@@ -89,6 +89,21 @@
 <p><strong>換機前：</strong> <a href="cloudflare-staging.html">備份與還原流程</a>涵蓋 D1 與照片，不含外部相簿、登入政策和網站設定。私鑰要另留離線安全副本，不能和備份放在同一個 Drive。失去私鑰後無法還原。</p>
 </li></ul>
 
+<h3 id="label-E5-A6-82-E4-BD-95-E7-9C-8B-E5-84-B2-E5-AD-98-E8-88-87-E5-82-99-E4-BB-BD-EF-BC-880008+-E4-B8-8A-E7-B7-9A-E7-8B-80-E6-85-8B-EF-BC-89">如何看儲存與備份（0008 版，先看<a href="../project-status.html">上線狀態</a>）<span><a href="#label-E5-A6-82-E4-BD-95-E7-9C-8B-E5-84-B2-E5-AD-98-E8-88-87-E5-82-99-E4-BB-BD-EF-BC-880008+-E4-B8-8A-E7-B7-9A-E7-8B-80-E6-85-8B-EF-BC-89">&para;</a> <a href="#top">&uarr;</a></span></h3>
+
+<p>管理員登入後在首頁點「儲存與備份」，手機往下捲即可看全部，不用登入 Google。舊版、一般家人、公開展示看不到此入口。此頁只能讀取統計，沒有清空按鈕。</p>
+<table>
+<thead><tr><th scope="col">看到的項目</th><th scope="col">如何判斷與處理</th></tr></thead>
+<tbody>
+<tr><td>站內照片</td><td>縮圖和待歸檔原圖合計 800 MB 提醒、900 MB 阻擋新增。先保留原檔，再請維運者檢查待歸檔。</td></tr>
+<tr><td>站內加密備援</td><td>獨立排程啟用後不用家中電腦。仍在同一個 Cloudflare 帳戶，不能代替異地副本。300 MB 提醒、360 MB 停止新增。</td></tr>
+<tr><td>Google Drive</td><td>剩餘容量是整個 Google 帳戶，不是本站專用。兩種備份各列估算，不含垃圾桶。預覽數量不表示已清理。</td></tr>
+<tr><td>雲端密文核對</td><td>新排程將加密檔送到另一個私人資料夾並核對回讀。沒有專用授權就顯示尚未回報。</td></tr>
+<tr><td>Mac 解密還原</td><td>舊路徑可同時保留，核對本機資料能否解開。不是每次都重新下載整個 Drive。</td></tr>
+</tbody>
+</table>
+<p>「尚未回報」不代表零用量或成功。若已啟用的路徑失敗、逾 48 小時或網站顯示空間不足，保留手機原檔，先檢查最近成功時間；不要清空資料夾或購買容量。換機前請在另一台可信電腦做一次<a href="cloudflare-staging.html">隔離還原</a>。</p>
+
 <h2 id="label-E7-B6-B2-E7-AB-99-E6-89-93-E4-B8-8D-E9-96-8B-EF-BC-8C-E6-88-96-E8-B3-87-E6-96-99-E4-B8-8D-E5-B0-8D">網站打不開，或資料不對<span><a href="#label-E7-B6-B2-E7-AB-99-E6-89-93-E4-B8-8D-E9-96-8B-EF-BC-8C-E6-88-96-E8-B3-87-E6-96-99-E4-B8-8D-E5-B0-8D">&para;</a> <a href="#top">&uarr;</a></span></h2>
 <ol><li>
 <p>只有一人進不去：先核對私人網址、登入方式和信箱，檢查垃圾郵件，再請維運者查登入名單與角色。</p>

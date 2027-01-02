@@ -109,6 +109,17 @@ pnpm dev:cloudflare</pre>
 <p>本機測試需 Node 22、age 和 age-keygen。執行 <code>pnpm test:archive</code>，含錯誤金鑰、缺檔、授權設定、空間不足、同名檔、跨版本及完整還原流程。Drive 用測試替身，不能作為真實授權證據。實機設定、暫停與取回見<a href="cloudflare-staging.html">維運手冊</a>。</p>
 </li></ul>
 
+<h3 id="label-E7-8D-A8-E7-AB-8B-E5-82-99-E6-8F-B4-E8-88-87-E7-AE-A1-E7-90-86-E9-A0-81-EF-BC-880008-EF-BC-89">獨立備援與管理頁（0008）<span><a href="#label-E7-8D-A8-E7-AB-8B-E5-82-99-E6-8F-B4-E8-88-87-E7-AE-A1-E7-90-86-E9-A0-81-EF-BC-880008-EF-BC-89">&para;</a> <a href="#top">&uarr;</a></span></h3>
+<ul><li>
+<p>管理員首頁 → <code>/storage</code> → <code>useStorageSummary</code> → 同源 GET <code>/api/hosted/storage</code>。Access、D1 資格與角色檢查後，<code>edge/storage.ts</code> 同一批讀容量、數量與三個來源的時間、結果。不傳帳號、檔名或權杖；無資料用 null，不把未知當成 0。狀態與發布進度見<a href="../project-status.html">現況</a>。</p>
+</li><li>
+<p><code>edge/vault.ts</code> 是獨立排程 Worker，沒有 fetch 路由。主庫 0008 與專用庫 <code>edge/vault-schema/0001_vault.sql</code> 分開遷移。只綁原 DB、照片 KV、新 VAULT 和既有 RSA 公鑰；原圖沿用裝置密文，JPEG 和七表 JSON 用新 JWE 封裝。分段存入 VAULT，完整回讀 SHA-256 才標記成功。快照不是 SQL 全庫，重建需同版遷移；不還原舊核對狀態或收據。</p>
+</li><li>
+<p><code>edge/vault-drive.ts</code> 僅在另設專用 Google 憑證時啟用。Google 授權不進網站 Worker，只有備援 Worker 接觸自己的 Secrets；兩把解密私鑰均不進雲端。先傳媒體再傳快照，只建立、不覆寫，核對擁有者、摘要與回讀。未重新下載的舊媒體不算本次完整演練。</p>
+</li><li>
+<p>原圖上傳資格由最近 48 小時內有效的 Mac＋Drive 驗證或獨立 Drive 核對提供，單有 VAULT 不行。原圖釋放仍需離線還原與同版收據。驗證、容量、出錯及還原步驟集中於<a href="cloudflare-staging.html">維運手冊</a>。測試：<code>pnpm test</code>、<code>pnpm test:archive</code>、<code>pnpm check:cloudflare</code>，均不需真實授權。</p>
+</li></ul>
+
 <h3 id="label-E5-AE-B6-E7-94-A8-E5-82-99-E5-BF-98-EF-BC-9ACloudflare+-E5-B0-88-E5-B1-AC">家用備忘：Cloudflare 專屬<span><a href="#label-E5-AE-B6-E7-94-A8-E5-82-99-E5-BF-98-EF-BC-9ACloudflare+-E5-B0-88-E5-B1-AC">&para;</a> <a href="#top">&uarr;</a></span></h3>
 <ul><li>
 <p>私人 SPA 的 <code>/household</code> 使用 React Query 呼叫 <code>/api/hosted/household</code>，只有核准家人能讀；管理員可以新增、修改或刪除。修改與刪除帶 <code>If-Match</code>，舊版本會回 <code>409</code>；缺少版本回 <code>428</code>。回應禁止共用快取。Next.js／Supabase 回退和 GitHub Pages 不提供此功能。</p>

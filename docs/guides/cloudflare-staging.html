@@ -277,11 +277,71 @@ pnpm archive activate</pre>
 <ul><li>
 <p>每次整庫備份、只重抓新照片；首次、台北星期日或距完整成功已滿七天則完整重讀可用 KV。每次本機還原，啟用 Drive 後每次核對密文；完整備份或有待處理原圖時另做雲端還原。驗證成功只清掉已確認歸檔的原圖暫存，不清除預覽。每次啟用只上傳當次快照所需的檔案，不補傳既往歷史清單。</p>
 </li><li>
-<p>授權到期、容量未知或不足、摘要不符、照片未完、同名衝突時停止；站內可能顯示舊時間。先查 <code>pnpm exec wrangler whoami</code>、登入狀態、網路、Drive 空間和檔案權限；不要購買空間。若偵測 <code>running</code> 殘留，先確認無備份程序才移走空鎖目錄。完好的 pending 原圖可在下次排程校驗後恢復；缺檔或損毀要核對原檔，不直接清除。首次啟用失敗需重新跑 activate。備份不自動輪替，資料多時需另規劃保留策略。</p>
+<p>授權到期、容量未知或不足、摘要不符、照片未完、同名衝突時停止；站內可能顯示舊時間。先查 <code>pnpm exec wrangler whoami</code>、登入狀態、網路、Drive 空間和檔案權限；不要購買空間。若偵測 <code>running</code> 殘留，先確認無備份程序才移走空鎖目錄。完好的 pending 原圖可在下次排程校驗後恢復；缺檔或損毀要核對原檔，不直接清除。首次啟用失敗需重新跑 activate。舊版不輪替；新版預設只預覽。</p>
 </li><li>
 <p><code>pnpm archive verify &lt;清單檔名&gt;</code> 驗本機；<code>pnpm archive restore &lt;清單檔名&gt;</code> 從 Drive 隔離下載演練後移除演練副本，兩者均不覆蓋正式 D1。清單為 <code>snapshots</code> 下的 <code>manifest-….age</code>，不是完整路徑。災難復原時先保留整份可信的密文至新機 snapshots，不要只取清單。以 age 解開清單得資料庫檔、照片鍵與檔名映射，在隔離環境還原 SQL 與相同 KV 版本鍵，核對筆數、登入、角色、圖片、外鍵後另行決定切換。</p>
 </li><li>
 <p><code>pnpm archive extract &lt;清單檔名&gt; &lt;照片版本 UUID&gt;</code> 由已驗證本機快照另存原始位元組至主目錄的 <code>recovered-版本.bin</code>，不覆寫同名檔。版本由隔離還原後的照片索引查詢。這是明文，可能含位置，確認類型後再改副檔名，交給授權人並妥善保管。</p>
+</li></ul>
+
+<h3 id="label-0008-EF-BC-9A-E4-B8-8D-E9-9D-A0+Mac+-E7-8F-BE-E6-B3-81-E7-82-BA-E6-BA-96-EF-BC-89">0008：不靠 Mac 的排程（未啟用前以<a href="../project-status.html">現況</a>為準）<span><a href="#label-0008-EF-BC-9A-E4-B8-8D-E9-9D-A0+Mac+-E7-8F-BE-E6-B3-81-E7-82-BA-E6-BA-96-EF-BC-89">&para;</a> <a href="#top">&uarr;</a></span></h3>
+
+<p><strong>先辨識兩個保險箱。</strong> 舊版在家中電腦做整庫 SQL＋age、照片增量、另存 Drive。新版另加 Cloudflare 排程：每日一份七張業務表快照＋媒體，另想防帳戶遺失才加專用 Drive。兩者格式、資料夾、授權不同，不互相接管。不論何者，網站設定、Access 政策、部署程式、外部相簿、私鑰均不在資料備份內。保留程式版本、私人設定及兩把私鑰的離線加密副本，先證明另一台機器能讀。</p>
+<ol><li>
+<p><strong>費用與切換門檻。</strong> 先照 <a href="ci-cd.html">CI/CD</a> 核對同版 CI、帳單、Workers Free、D1 個數與用量、Cron 名額、KV、原站和復原點。任何不確定先停。只用既有免費帳戶，不買方案、網域或附加服務。新庫仍屬同一帳戶，共用免費讀寫與 CPU 預算。<a href="https://developers.cloudflare.com/d1/platform/limits/">D1 限制</a> · <a href="https://developers.cloudflare.com/workers/platform/limits/">Workers 限制</a>。</p>
+</li><li>
+<p><strong>試還原。</strong> 通知暫停編輯，確認沒有正在執行的排程，先執行 <code>pnpm archive local</code>。用輸出的清單執行 <code>pnpm archive verify 清單檔名</code>。隔離重建舊庫，試套 0008；檢查完整性、外鍵、既有八表逐筆相同。確認線上只待 0008 才執行 <code>pnpm exec wrangler d1 migrations apply DB --remote --config wrangler.staging.local.jsonc</code>。再做一次獨立加密還原與比對。失敗停在原版本，不刪庫。</p>
+</li><li>
+<p><strong>建立專用庫。</strong> 確認帳戶尚無同名資源、額度足夠，才首次執行 <code>pnpm exec wrangler d1 create hsu-family-vault --no-update-config --config wrangler.staging.local.jsonc</code>。若已有庫，先確認歸屬和內容，不重建。把範本 <code>wrangler.vault.jsonc</code> 複製為受忽略、權限 600 的 <code>wrangler.vault.local.jsonc</code>。name 改為 <code>hsu-family-vault</code>，DB 物件和 kv_namespaces 完整取自私人站；VAULT 的 database_name 改為新庫名稱、database_id 填新 ID。新增 vars，只含私人站相同的 ARCHIVE_RECIPIENT 公鑰。兩個庫 ID 不可相同，兩個 migrations_dir 不可互換。不要加入路由、HTTP 入口、明文 OAuth 或私鑰。</p>
+</li><li>
+<p><strong>分開驗收。</strong> 在乾淨的 frontend 逐行執行下列指令。若不是全新專庫、待套不是單一 0001、乾跑含額外服務、原站資料比對不一致或任何命令失敗，停止。確認排程是唯一執行入口後，再更新主網站。</p>
+</li></ol>
+
+<pre>git check-ignore wrangler.vault.local.jsonc
+pnpm vault check
+pnpm exec wrangler deploy --dry-run --config wrangler.vault.local.jsonc
+pnpm exec wrangler d1 migrations list VAULT --remote --config wrangler.vault.local.jsonc
+pnpm exec wrangler d1 migrations apply VAULT --remote --config wrangler.vault.local.jsonc
+pnpm exec wrangler deploy --config wrangler.vault.local.jsonc
+pnpm exec wrangler deployments status --config wrangler.vault.local.jsonc</pre>
+<ol><li>
+<p><strong>核對真實排程。</strong> <a href="https://developers.cloudflare.com/workers/configuration/cron-triggers/">Cron</a> 每 5 分鐘嘗試一次（一天 288 次），不是每次都備份全庫。等設定傳播及媒體排空，查 <code>portal_storage_health</code> 的 vault 時間、結果、容量；用下節 verify 驗證台北當天的快照。以另一台電腦演練成功，再決定是否退役舊排程。雲端只核對密文，永遠不要把金鑰交給排程。</p>
+</li></ol>
+
+<p><strong>限制與故障。</strong> 每張表最多 2,500 筆、快照未加密前最多 1,000,000 bytes、單件密文最多 6 MiB、備援庫密文合計上限 360 MB（不含資料庫結構）。每輪最多新增一個媒體，全部就緒才提交當日第一份快照。快照之後的修改等下一份；有積壓時可能超過一天。空間不足、照片狀態未完成、舊原圖只在舊 Drive 而 KV 無檔、運算超時均可能阻擋新快照。查最近成功時間，不要只看排程有觸發。先隔離取回缺件、排除未完成狀態或另存備份；不清空、不升級。VAULT 不自動刪歷史。若要停用，先在控制台停用該 Worker 的排程，保留兩個庫和舊排程。</p>
+
+<h3 id="label-E9-81-B8-E9-85-8D-EF-BC-9A-E7-84-A1+Mac+-E6-99-82-E4-B9-9F-E9-80-81-E5-88-B0+Drive">選配：無 Mac 時也送到 Drive<span><a href="#label-E9-81-B8-E9-85-8D-EF-BC-9A-E7-84-A1+Mac+-E6-99-82-E4-B9-9F-E9-80-81-E5-88-B0+Drive">&para;</a> <a href="#top">&uarr;</a></span></h3>
+
+<p>需要另外同意 Google 專用授權。舊 rclone 登入不會自動延伸給雲端。若無法核對擁有者、免費用量或授權範圍，就保留原設定。不要把任何授權碼、token 或用戶端機密貼到聊天、命令列參數或 Git。</p>
+<ol><li>
+<p>由指定帳戶在 Google Cloud 建立專用 OAuth 用戶端，僅使用 <a href="https://developers.google.com/workspace/drive/api/guides/limits">Drive API</a>，不開通計費與付費層級。透過可信任的 <a href="https://developers.google.com/identity/protocols/oauth2/web-server">OAuth 離線同意流程</a> 只授予 <a href="https://developers.google.com/workspace/drive/api/guides/api-specific-auth">drive.file</a>。測試狀態授權可能很快到期，需另驗更新。不要共用 Mac 的 drive.conf 或改授整顆硬碟。</p>
+</li><li>
+<p>用同一 OAuth 應用在「我的雲端硬碟」根目錄建立全新私人資料夾，僅自己有權限，與舊備份分開，勿用共用雲端硬碟。只在 <strong>hsu-family-vault</strong> 的 Settings → Variables and Secrets 以 Secret 設 <code>DRIVE_CLIENT_ID</code>、<code>DRIVE_CLIENT_SECRET</code>、<code>DRIVE_REFRESH_TOKEN</code>、<code>DRIVE_FOLDER_ID</code>，一次套用四項。全部缺少就不外傳，部分缺少會報錯。</p>
+</li><li>
+<p>先在隔離環境測試授權。正式排程每輪最多傳一件，先媒體後快照，重新下載比對；開始上傳前需能多留 100 MB。限制為只建立新檔，重名不一致、多人共用或剩餘未知即停止。核對專用資料夾日期、管理頁「雲端密文核對」、跨日授權及以下離線還原。若重建資料夾，已標為上傳的檔案不會自動重送，需先核對全部舊副本。停用時移除四個 Secrets、撤銷這個專用 OAuth，保留既有檔案。</p>
+</li></ol>
+
+<h3 id="label-E6-8F-9B-E6-A9-9F-E6-BC-94-E7-B7-B4-EF-BC-9A-E5-8F-AA-E8-AE-80-E6-A0-B8-E5-B0-8D-E6-88-96-E9-9A-94-E9-9B-A2-E5-8C-AF-E5-87-BA">換機演練：只讀核對或隔離匯出<span><a href="#label-E6-8F-9B-E6-A9-9F-E6-BC-94-E7-B7-B4-EF-BC-9A-E5-8F-AA-E8-AE-80-E6-A0-B8-E5-B0-8D-E6-88-96-E9-9A-94-E9-9B-A2-E5-8C-AF-E5-87-BA">&para;</a> <a href="#top">&uarr;</a></span></h3>
+
+<p>在可信電腦取得相同提交的完整 frontend，依鎖檔安裝並使用 Node 22.24。從離線副本找回 <code>original.pem</code>，所在私人目錄以 <code>HSU_ARCHIVE_KEYS</code> 指定，檔案只准本人讀寫。日期選有成功快照的台北日期。以下兩條路擇一：</p>
+<ul><li>
+<p><strong>從 VAULT：</strong> 還原兩份私人設定，確認 <code>HSU_VAULT_DOWNLOAD</code> 未設定，登入 Wrangler，執行 <code>pnpm vault check</code>。只讀專庫，不讀網站的即時表。</p>
+</li><li>
+<p><strong>完全離線：</strong> 用 Drive 擁有者帳戶下載專用資料夾，解壓確保 <code>day-日期.jwe</code> 與所需 <code>gallery-版本.jwe</code>、<code>original-版本.jwe</code> 位於同一層。把 <code>HSU_VAULT_DOWNLOAD</code> 設為該目錄的絕對路徑，不需 Cloudflare 登入、Mac 或 rclone。舊版 .age 請依上方舊版還原流程，不能混用。</p>
+</li></ul>
+
+<pre>pnpm vault verify YYYY-MM-DD
+pnpm vault export YYYY-MM-DD /私人加密磁碟/全新空路徑</pre>
+
+<p>第一行只在記憶體驗證七表、外鍵、資料完整性、預覽解碼、原圖解密；第二行是選用，會建立<strong>尚不存在</strong>的目錄。僅成功結束才採用：包含敏感明文 portal.sqlite、snapshot.json、JPEG 和仍加密的原圖 JWE。中斷的目錄也需保護。還原不寫線上；隔離環境另核對筆數、版本、原圖、登入、撤權與排程，再決定是否切換。沒有私鑰無法復原。</p>
+
+<h3 id="label-E4-BF-9D-E7-95-99-E8-A6-8F-E5-89-87-E3-80-81-E6-B8-85-E7-90-86-E8-88-87+Mac+-E7-98-A6-E8-BA-AB">保留規則、清理與 Mac 瘦身<span><a href="#label-E4-BF-9D-E7-95-99-E8-A6-8F-E5-89-87-E3-80-81-E6-B8-85-E7-90-86-E8-88-87+Mac+-E7-98-A6-E8-BA-AB">&para;</a> <a href="#top">&uarr;</a></span></h3>
+<ul><li>
+<p><code>pnpm archive preview</code> 只盤點舊版本機與 rclone 專用 Drive。兩邊均須有同一份未滿 24 小時的最新成功備份。每組取回驗證，會耗下載時間和暫存空間。台北每日最後一份，週一換週；本機取最近 7 日、4 週，Drive 取 14 日、8 週、12 月、5 年，聯集去重，缺日不補造。保留遷移前後、仍受引用的照片、最後引用未滿 90 天的快照。重要升級前後把清單檔名加入主目錄 <code>pins.json</code>（權限 600，JSON 字串陣列）。未知孤檔不清理。</p>
+</li><li>
+<p><code>expired</code> 是候選組數，<code>bytes</code> 是候選檔案總量，不是已釋放空間。預設不動檔。<strong>另行確認清單後</strong>才可手動執行 <code>pnpm archive rotate 預覽的64位核准碼</code>。它會重查兩邊並比對核准碼，本機同層隔離至 quarantine-核准碼，Drive 只移到垃圾桶。不排程執行、不清空垃圾桶。若中斷，先核對兩邊；還原時先放回資料檔與仍共用的照片，再放清單並執行 verify，不覆寫同名檔。這套輪替不處理 VAULT 或新 Drive。</p>
+</li><li>
+<p><strong>縮小排程環境。</strong> 在相同平台乾淨 frontend 依鎖檔安裝，執行 <code>node scripts/archive/runtime.mjs /專案外/新版本路徑</code>。只含排程程式與依賴；Node、age、rclone、私人設定、金鑰和備份不在裡面。將正確的 wrangler.staging.local.jsonc 放到新版本的 frontend，權限 600。先在該目錄用固定 Node 執行 <code>scripts/archive/cli.mjs verify 最新清單檔名</code>。備援收據須待 0008 和新排程運作；未驗收勿換。切換時停舊排程，更新 plist 的 WorkingDirectory 和啟用工具路徑，檢查後重載，觀察執行碼、當天等候原圖和隔天回讀。失敗改回原路徑。瘦身不清除舊環境或快照。</p>
 </li></ul>
 
 <h3 id="label-E9-87-8D-E5-81-9A-E7-99-BB-E5-85-A5-E8-88-87-E5-9B-BA-E5-AE-9A-E7-B6-B2-E5-9D-80">重做登入與固定網址<span><a href="#label-E9-87-8D-E5-81-9A-E7-99-BB-E5-85-A5-E8-88-87-E5-9B-BA-E5-AE-9A-E7-B6-B2-E5-9D-80">&para;</a> <a href="#top">&uarr;</a></span></h3>

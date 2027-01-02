@@ -63,6 +63,13 @@ macOS 若 Vitest 出現 `Cannot find native binding`，先找最內層錯誤。�
 - `scripts/archive/`：cli 只負責設定及命令，cloudflare 操作 D1／KV，snapshot 用 age 和 SHA-256 建立、驗證與解密不可變檔案，drive 透過 rclone 只傳密文，workflow 負責驗收後清理。每日是整庫 SQL 加照片增量，不是交易日誌。備份先檢查 SQLite 外鍵、完整性、結構、JPEG 解碼與原圖認證標籤；雲端先核對密文，再於首次、每週完整或有待歸檔項目時獨立回讀。備份保留歷史，不是刪除同步。
 - 本機測試需 Node 22、age 和 age-keygen。執行 `pnpm test:archive`，含錯誤金鑰、缺檔、授權設定、空間不足、同名檔、跨版本及完整還原流程。Drive 用測試替身，不能作為真實授權證據。實機設定、暫停與取回見[維運手冊](cloudflare-staging.md)。
 
+### 獨立備援與管理頁（0008）
+
+- 管理員首頁 → `/storage` → `useStorageSummary` → 同源 GET `/api/hosted/storage`。Access、D1 資格與角色檢查後，`edge/storage.ts` 同一批讀容量、數量與三個來源的時間、結果。不傳帳號、檔名或權杖；無資料用 null，不把未知當成 0。狀態與發布進度見[現況](../project-status.md)。
+- `edge/vault.ts` 是獨立排程 Worker，沒有 fetch 路由。主庫 0008 與專用庫 `edge/vault-schema/0001_vault.sql` 分開遷移。只綁原 DB、照片 KV、新 VAULT 和既有 RSA 公鑰；原圖沿用裝置密文，JPEG 和七表 JSON 用新 JWE 封裝。分段存入 VAULT，完整回讀 SHA-256 才標記成功。快照不是 SQL 全庫，重建需同版遷移；不還原舊核對狀態或收據。
+- `edge/vault-drive.ts` 僅在另設專用 Google 憑證時啟用。Google 授權不進網站 Worker，只有備援 Worker 接觸自己的 Secrets；兩把解密私鑰均不進雲端。先傳媒體再傳快照，只建立、不覆寫，核對擁有者、摘要與回讀。未重新下載的舊媒體不算本次完整演練。
+- 原圖上傳資格由最近 48 小時內有效的 Mac＋Drive 驗證或獨立 Drive 核對提供，單有 VAULT 不行。原圖釋放仍需離線還原與同版收據。驗證、容量、出錯及還原步驟集中於[維運手冊](cloudflare-staging.md)。測試：`pnpm test`、`pnpm test:archive`、`pnpm check:cloudflare`，均不需真實授權。
+
 ### 家用備忘：Cloudflare 專屬
 
 - 私人 SPA 的 `/household` 使用 React Query 呼叫 `/api/hosted/household`，只有核准家人能讀；管理員可以新增、修改或刪除。修改與刪除帶 `If-Match`，舊版本會回 `409`；缺少版本回 `428`。回應禁止共用快取。Next.js／Supabase 回退和 GitHub Pages 不提供此功能。
