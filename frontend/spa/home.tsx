@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { CalendarDays, CalendarRange, ChevronRight, ClipboardCheck, Flower2, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CalendarRange, ChevronRight, ClipboardCheck, Flower2, HardDrive, type LucideIcon } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { solarToLunar } from '@/lib/lunar'
 import { addCivilDays } from '@/lib/hosted/civil-date'
 import { useFamilyOverview, type OverviewLink } from '@/hooks/useFamilyOverview'
 import { DirectorySearch, FamilyExport } from './home-tools'
 import { ReminderSettings } from './reminder-settings'
+import Link from './navigation'
 
 function Today({ date }: { date: string }) {
   const [year, month, day] = date.split('-').map(Number)
@@ -102,6 +103,12 @@ export default function FamilyHome() {
         empty={addCivilDays(today, 8).slice(5).replace('-', '/') + ' 至 ' + addCivilDays(today, 29).slice(5).replace('-', '/') + ' 沒有活動、行程或生日。'} />
     </div>
     <ReminderSettings />
-    {admin && <FamilyExport />}
+    {admin && <>
+      <Link href="/storage" className="flex min-h-14 items-center gap-2 rounded-xl border bg-card px-4 font-medium hover:text-primary">
+        <HardDrive className="size-5 text-primary" aria-hidden="true" />儲存與備份
+        <ChevronRight className="ml-auto size-5 text-muted-foreground" aria-hidden="true" />
+      </Link>
+      <FamilyExport />
+    </>}
   </div>
 }

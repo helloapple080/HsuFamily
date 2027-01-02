@@ -42,7 +42,7 @@ const requiredSchema = [
   'portal_household_creator', 'portal_gallery_note', 'portal_gallery_record', 'portal_cancel_reminders',
 ]
 
-function restoreIndex(sql) {
+function restoreIndex(sql, inspectSchema) {
   const db = new DatabaseSync(':memory:', { enableForeignKeyConstraints: false })
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(sql)
@@ -56,6 +56,10 @@ function restoreIndex(sql) {
     ensure(db.prepare('PRAGMA integrity_check').get().integrity_check === 'ok')
     ensure(!db.prepare('PRAGMA foreign_key_check').get())
     ensure(!db.prepare('SELECT 1 FROM portal_photos LIMIT 1').get())
+    if (inspectSchema) {
+      const objects = db.prepare('SELECT type, name, sql FROM sqlite_schema ORDER BY type, name').all()
+      inspectSchema(sha256(JSON.stringify(objects)))
+    }
     const rows = db.prepare('SELECT revision, bytes, state FROM portal_gallery ORDER BY revision').all()
     for (const row of rows) {
       row.key = 'gallery/' + row.revision
@@ -104,7 +108,7 @@ export async function listFiles(options) {
   return (await readManifest(options)).files
 }
 
-async function validateJpeg(data) {
+export async function validateJpeg(data) {
   try {
     const photo = sharp(data, { limitInputPixels: 1280 ** 2 })
     const meta = await photo.metadata()
@@ -115,12 +119,12 @@ async function validateJpeg(data) {
   }
 }
 
-async function restore(options, pending) {
+async function restore(options, pending, inspectSchema) {
   const { dir, identity } = options
   const { database, blobs, files } = await readManifest(options, pending)
   const sql = await decrypt(dir, database.file, identity)
   ensure(sha256(sql) === database.sha256)
-  const rows = restoreIndex(sql)
+  const rows = restoreIndex(sql, inspectSchema)
   ensure(rows.length === blobs.length)
   const originals = []
   for (const [i, { key, bytes, revision, sha256: digest, state }] of rows.entries()) {
@@ -141,6 +145,13 @@ async function restore(options, pending) {
 
 export async function verify(options) {
   return restore(options, false)
+}
+
+// 比對還原後的結構，連未標記的舊版遷移也能保留前後兩份；不輸出 SQL 或欄位內容。
+export async function verifyForRetention(options) {
+  let schema
+  const {files} = await restore(options, false, digest => { schema = digest })
+  return {manifest: options.manifest, files, schema}
 }
 
 export async function extractOriginal({ dir, identity, manifest, revision, checkOriginal }) {

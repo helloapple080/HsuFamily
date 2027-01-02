@@ -10,11 +10,12 @@ const exec = promisify(execFile)
 const cwd = fileURLToPath(new URL('../../',import.meta.url))
 const binding = ['--binding','FAMILY_MEDIA']
 
-export async function wrangler(args) {
+export async function wrangler(args, vault = false) {
   const logs = await mkdtemp(join(tmpdir(),'family-logs-'))
   try {
     const {stdout} = await exec(process.execPath, [
-      'node_modules/wrangler/bin/wrangler.js', ...args, '--remote', '--config', 'wrangler.staging.local.jsonc',
+      'node_modules/wrangler/bin/wrangler.js', ...args, '--remote', '--config',
+      vault ? 'wrangler.vault.local.jsonc' : 'wrangler.staging.local.jsonc',
     ], {cwd, env:{...process.env,WRANGLER_LOG_PATH:logs,WRANGLER_SEND_METRICS:'false',CI:'true'},
       encoding:'buffer',timeout:180000,maxBuffer:26*1024*1024})
     return stdout
@@ -79,12 +80,28 @@ export function operations(run = wrangler) {
     async release(originals) {
       for (const obj of originals) {
         const id = predicate(obj)
-        const locked = await query("UPDATE portal_originals SET state='removing' WHERE state IN ('ready','removing') AND "+id+" RETURNING revision")
+        const locked = await query("UPDATE portal_originals SET state='removing' WHERE state IN ('ready','removing') AND "+id+
+          " AND EXISTS (SELECT 1 FROM portal_vault_receipts WHERE "+id+") RETURNING revision")
         if (!locked.length) continue
         if (locked.length !== 1 || locked[0].revision !== obj.revision) throw new Error('暫存版本不符')
         await run(['kv','key','delete','original/'+obj.revision,...binding])
         await query("UPDATE portal_originals SET state='archived' WHERE state='removing' AND "+id)
       }
+    },
+    async health(result,usage,preview) {
+      if (!['local','verified','drive_error','failed'].includes(result)) throw new Error('狀態不明')
+      const stats=[usage?.free,usage?.total,usage?.bytes,preview?.expired,preview?.bytes].map(n=>{
+        if(n === undefined) return 'NULL'
+        if(!Number.isSafeInteger(n)||n<0) throw new Error('統計錯誤')
+        return n
+      })
+      await query(`INSERT INTO portal_storage_health(source,checked_at,result,drive_free,drive_total,
+        archive_bytes,candidates,reclaim_bytes,last_success_at)
+        VALUES ('mac',unixepoch(),'${result}',${stats.join(',')},${result==='verified'?'unixepoch()':'NULL'})
+        ON CONFLICT(source) DO UPDATE SET checked_at=excluded.checked_at,result=excluded.result,
+        drive_free=excluded.drive_free,drive_total=excluded.drive_total,archive_bytes=excluded.archive_bytes,
+        candidates=excluded.candidates,reclaim_bytes=excluded.reclaim_bytes,
+        last_success_at=coalesce(excluded.last_success_at,last_success_at)`)
     },
     async status(result) {
       if (!['local','verified','drive_error','failed'].includes(result)) throw new Error('狀態不明')

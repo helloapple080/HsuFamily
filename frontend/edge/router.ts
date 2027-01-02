@@ -5,6 +5,7 @@ import { handleAgenda } from './agenda'
 import { handleGallery } from './gallery'
 import { exportDirectory, searchDirectory } from './directory'
 import { portalResponse } from './http'
+import { readStorage } from './storage'
 
 type RecordArea = 'members' | 'itineraries' | 'worship' | 'events'
 type PortalUser = NonNullable<Awaited<ReturnType<typeof readPortalUser>>>
@@ -58,6 +59,15 @@ export function createPortal(deps: PortalDependencies) {
       if (!identity) return portalResponse(401, '請使用 Cloudflare Access 登入')
       const user = await deps.readUser(env.DB, identity)
       if (!user) return portalResponse(403, '此帳號沒有家人存取資格')
+      if (url.pathname === '/api/hosted/storage') {
+        const origin = request.headers.get('Origin')
+        if (user.role !== 'Admin' || (origin !== null && origin !== config.origin)) {
+          return portalResponse(403, '僅限本站管理員查詢')
+        }
+        if (!read) return portalResponse(405, '不支援此操作')
+        if (url.search) return portalResponse(400, '不接受查詢參數')
+        return await readStorage(env.DB)
+      }
       // 個人偏好不接受指定帳號、信箱或家族資料，唯讀家人也可自行退訂。
       if (url.pathname === '/api/hosted/reminders' && !url.search && env.REMINDER_CLIENT_ID) {
         return await handlePreferences(request, env.DB, user.id)

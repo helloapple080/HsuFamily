@@ -6,7 +6,8 @@ import ts from 'typescript'
 import { checkProfile } from '../free-profile.mjs'
 import { exportSql, operations } from './cloudflare.mjs'
 import { snapshot, verify, listFiles, extractOriginal } from './snapshot.mjs'
-import { syncDrive, fetchDrive } from './drive.mjs'
+import { syncDrive, fetchDrive, driveUsage } from './drive.mjs'
+import { previewRetention, applyRetention } from './retention.mjs'
 import { archive, restore, originalReader, isFull } from './workflow.mjs'
 
 process.umask(0o077)
@@ -39,7 +40,7 @@ async function readState() {
 
 async function main() {
   const keys = process.env.HSU_ARCHIVE_KEYS
-  if (!keys || !['local','daily','activate','verify','restore','extract'].includes(command)) {
+  if (!keys || !['local','daily','activate','verify','restore','extract','preview','rotate'].includes(command)) {
     throw new Error('參數有誤')
   }
   const identity = join(keys, 'recovery.agekey')
@@ -63,7 +64,7 @@ async function main() {
     }
     return
   }
-  if (manifest || revision) throw new Error('參數有誤')
+  if ((manifest && command !== 'rotate') || revision) throw new Error('參數有誤')
   const settings = new URL('../../wrangler.staging.local.jsonc', import.meta.url)
   const parsed = ts.parseConfigFileTextToJson('private.json', await readFile(settings,'utf8'))
   const publicKey = createPublicKey(key).export({type:'spki',format:'der'}).toString('base64')
@@ -71,6 +72,24 @@ async function main() {
       parsed.config.vars.ARCHIVE_RECIPIENT !== publicKey) throw new Error('站點或公鑰不符')
   const state = await readState()
   const now = new Date()
+  const rotation = async () => {
+    if (state.result !== 'verified' || !state.cloud) throw new Error('請先完成雲端備份')
+    const pinsFile = join(base,'pins.json')
+    let pins = []
+    try {
+      await privateItem(pinsFile)
+      pins = JSON.parse(await readFile(pinsFile,'utf8'))
+      if (!Array.isArray(pins)) throw new Error('保留清單錯誤')
+    } catch (error) { if (error.code !== 'ENOENT') throw error }
+    const settings={...opts,latest:state.manifest,now:new Date(),pins}
+    return command === 'rotate' ? applyRetention(settings,manifest) : previewRetention(settings)
+  }
+  if (command === 'preview' || command === 'rotate') {
+    stage = '保留規則檢查'
+    const report = await rotation()
+    console.log(JSON.stringify(report,null,2))
+    return
+  }
   const cloud = command === 'activate' || (command === 'daily' && state.cloud === true)
   publish = command !== 'local'
   const full = command !== 'daily' || isFull(now,state.fullAt)
@@ -85,6 +104,17 @@ async function main() {
     await writeFile(stateFile, JSON.stringify({...result,cloud,at:now.toISOString(),fullAt:full?now.toISOString():state.fullAt}))
     stage = '更新站內狀態'
     await api.status(result.result)
+    try {
+      const usage = cloud ? await driveUsage(opts) : undefined
+      let preview
+      if (full && cloud) {
+        Object.assign(state,result,{cloud})
+        preview = (await rotation().catch(()=>null))?.drive
+      }
+      await api.health(result.result,usage,preview)
+    } catch {
+      console.error('備份完成，未能更新容量統計。')
+    }
   }
 }
 
@@ -98,7 +128,10 @@ async function start() {
     await main()
   } catch (error) {
     const result = error.message === 'drive_error' ? 'drive_error' : 'failed'
-    if (publish) await api.status(result).catch(()=>{})
+    if (publish) {
+      await api.status(result).catch(()=>{})
+      await api.health(result).catch(()=>{})
+    }
     if (result === 'drive_error') stage = 'Drive 容量、權限、傳輸或還原'
     throw error
   } finally {

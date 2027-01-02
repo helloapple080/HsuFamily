@@ -26,10 +26,25 @@ test('只清理版本與摘要符合、狀態鎖定成功的原圖', async () =>
   })
   await api.release([{revision,sha256}])
   assert.match(commands[0].join(' '), /removing.+sha256/)
+  assert.match(commands[0].join(' '), /portal_vault_receipts.*sha256/s)
   assert.deepEqual(commands[1],['kv','key','delete','original/'+revision,'--binding','FAMILY_MEDIA'])
   assert.match(commands[2].join(' '),/archived/)
   await assert.rejects(api.release([{revision:"bad'",sha256}]))
   assert.equal(commands.length,3)
+})
+
+test('回報容量只接受整數，不抹去上次成功日期', async () => {
+  const sql = []
+  const api = operations(async args => {
+    sql.push(args.at(-1))
+    return Buffer.from('[{"success":true,"results":[]}]')
+  })
+  await api.health('verified',{free:5,total:10,bytes:4},{expired:2,bytes:1})
+  await api.health('failed')
+  assert.match(sql[0],/5,10,4,2,1/)
+  assert.match(sql[1],/coalesce\(excluded.last_success_at,last_success_at\)/i)
+  await assert.rejects(api.health('verified',{free:'0);--',total:10,bytes:4}))
+  assert.equal(sql.length,2)
 })
 
 test('鎖定失敗或已歸檔不再動 KV',async () => {

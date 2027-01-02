@@ -151,7 +151,7 @@ function StoragePhotos({ kind, id, title }: PrivatePhotosProps) {
                 </label>
                 <p id={sectionId + '-backup'} className="text-xs text-muted-foreground">
                   {status?.verified
-                    ? '原圖備份限 4 MiB，可能含 GPS 位置。裝置加密後暫存，待排程歸檔；移除預覽不會刪除備份。'
+                    ? '原圖備份限 4 MiB，可能含 GPS 位置。裝置加密後暫存，需離線解密驗證才能完成歸檔。請先保留原檔；移除預覽不會刪除備份。'
                     : '需在最近 48 小時內通過雲端備份驗證。目前只能上傳預覽，請保留原圖。'}
                 </p>
               </div>}

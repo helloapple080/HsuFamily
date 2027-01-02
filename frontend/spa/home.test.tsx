@@ -43,6 +43,7 @@ it('登入根頁可直達逾期備忘、進行中行程、今天活動、拜拜�
   expect(screen.getByRole('link', { name: /中秋拜拜/ })).toHaveAttribute('href', '/calendar#2026-09-25')
   expect(screen.getByRole('link', { name: /阿姨/ })).toHaveAttribute('href', '/members#' + id)
   expect(screen.queryByText('匯出家庭資料')).toBeNull()
+  expect(screen.queryByRole('link', { name: /儲存與備份/ })).toBeNull()
 })
 
 it('部分資料失敗不冒充空白，保留其他提醒和管理員匯出入口', async () => {
@@ -50,6 +51,8 @@ it('部分資料失敗不冒充空白，保留其他提醒和管理員匯出入�
   expect(await screen.findByRole('alert')).toHaveTextContent('行程')
   expect(screen.getByText('到期濾芯')).toBeVisible()
   expect(screen.getByText('匯出家庭資料')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: /儲存與備份/ })).toHaveAttribute('href', '/storage')
+  expect(getPortalRoute('/storage')).toBe('/storage')
 })
 
 it('依台北日期分組，今天看得到逾期和跨日行程，七天內的拜拜和生日不重複', async () => {

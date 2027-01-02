@@ -67,6 +67,7 @@ beforeAll(async () => {
   await migrate('0005_household_maintenance.sql')
   await migrate('0006_family_services.sql')
   await migrate('0007_originals.sql')
+  await migrate('0008_storage_health.sql')
   migratedNote = await db.prepare('DELETE FROM portal_household_notes WHERE id = ? RETURNING *').bind(recordId).first()
   await db.prepare("INSERT INTO portal_records (id, kind, payload, created_by) VALUES (?, 'worship', ?, ?)")
     .bind(recordId, JSON.stringify(worship), identities.admin.id).run()
@@ -113,6 +114,52 @@ function bindings() {
   return { DB: database(), FAMILY_MEDIA: platform?.env.FAMILY_MEDIA, REMINDER_CLIENT_ID: clientId,
     ACCESS_ISSUER: issuer, ACCESS_AUDIENCE: audience, PORTAL_ORIGIN: origin }
 }
+
+it('儲存統計只接受同源管理員讀取，不提供查詢參數、寫入或私人欄位', async () => {
+  const path = '/api/hosted/storage'
+  expect((await call('reader', path)).status).toBe(403)
+  expect((await call('unlisted', path)).status).toBe(403)
+  expect((await call('admin', path, 'GET', 'https://other.example.test')).status).toBe(403)
+  expect((await call('admin', path, 'DELETE')).status).toBe(405)
+  expect((await call('admin', path + '?account=123')).status).toBe(400)
+  const response = await call('admin', path)
+  expect(response.headers.get('Cache-Control')).toBe('private, no-store')
+  expect(await response.json()).toMatchObject({ success: true, data: {
+    usedBytes: 0, previews: 0, waiting: 0, archived: 0, recovery: null, health: [],
+  } })
+})
+
+it('儲存用量比照上傳占位計算，歸檔不佔 KV，三種驗證分開且只回統計', async () => {
+  const db = database()
+  try {
+    await db.batch([
+      db.prepare("INSERT INTO portal_gallery (kind, record_id, slot, revision, bytes, state) VALUES ('worship', ?, 1, ?, 55, 'ready')")
+        .bind(recordId, crypto.randomUUID()),
+      ...['pending', 'ready', 'removing', 'archived'].map(state =>
+        db.prepare('INSERT INTO portal_originals VALUES (?, 100, ?, ?)').bind(crypto.randomUUID(), 'a'.repeat(64), state)),
+      db.prepare("INSERT INTO portal_archive_status VALUES (1, 1234567000, 'local')"),
+      db.prepare("INSERT INTO portal_storage_health VALUES ('mac', 1234567000, 'local', NULL, NULL, NULL, NULL, NULL, 1234567000)"),
+      db.prepare("INSERT INTO portal_storage_health VALUES ('cloud', 1234567890, 'verified', 20, 100, 32, 2, 9, 1234567890)"),
+      db.prepare("INSERT INTO portal_storage_health VALUES ('vault', 1234567891, 'failed', NULL, NULL, 30, NULL, NULL, 1234566000)"),
+    ])
+    const result = await (await call('admin', '/api/hosted/storage')).json()
+    const empty = { driveFree: null, driveTotal: null, candidates: null, reclaimBytes: null }
+    expect(result).toMatchObject({ success: true })
+    expect(z.object({ data: z.unknown() }).parse(result).data).toEqual({
+      observedAt: expect.any(Number), usedBytes: 355, previews: 1, waiting: 3, archived: 1,
+      recovery: { checkedAt: 1234567000, result: 'local' },
+      health: [
+        { source: 'cloud', checkedAt: 1234567890, result: 'verified', driveFree: 20, driveTotal: 100,
+          archiveBytes: 32, candidates: 2, reclaimBytes: 9, lastSuccessAt: 1234567890 },
+        { ...empty, source: 'mac', checkedAt: 1234567000, result: 'local', archiveBytes: null, lastSuccessAt: 1234567000 },
+        { ...empty, source: 'vault', checkedAt: 1234567891, result: 'failed', archiveBytes: 30, lastSuccessAt: 1234566000 },
+      ],
+    })
+  } finally {
+    await db.batch(['portal_gallery', 'portal_originals', 'portal_archive_status', 'portal_storage_health']
+      .map(table => db.prepare('DELETE FROM ' + table)))
+  }
+})
 
 it('私照限同源管理員寫入、檢查內容與版本，保護原紀錄並讓核准家人看圖', async () => {
   const path = '/api/hosted/photos/worship/' + recordId
@@ -204,6 +251,13 @@ it('只有同源管理員能為現有預覽暫存加密原圖，兩者共用容�
     await db.prepare('INSERT OR REPLACE INTO portal_archive_status VALUES (1, unixepoch() - ?, ?)').bind(age, result).run()
     expect((await upload(jwe)).status).toBe(503)
   }
+  await db.prepare("INSERT INTO portal_storage_health(source,checked_at,result) VALUES ('vault',unixepoch(),'verified')").run()
+  expect((await upload(jwe)).status).toBe(503)
+  await db.prepare("INSERT INTO portal_storage_health(source,checked_at,result) VALUES ('cloud',unixepoch(),'verified')").run()
+  expect((await upload(jwe+'=')).status).toBe(415)
+  expect(await list('admin')).toMatchObject({data:{archiveStatus:{result:'verified'}}})
+  expect((await upload(jwe, { 'X-Archive-Recipient': 'old' })).status).toBe(409)
+  await db.prepare('DELETE FROM portal_storage_health').run()
   await db.prepare("INSERT OR REPLACE INTO portal_archive_status VALUES (1, unixepoch(), 'verified')").run()
   expect((await upload(jwe, { 'X-Archive-Recipient': 'old' })).status).toBe(409)
   const stale = crypto.randomUUID()

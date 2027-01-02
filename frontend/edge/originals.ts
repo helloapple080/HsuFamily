@@ -6,8 +6,12 @@ import { LimitExceeded, readBounded } from './photos'
 // 暫存中及移除中的原圖仍占 KV 空間；歸檔後只保留 D1 索引。
 export const galleryUsage = `SELECT (SELECT coalesce(sum(bytes), 0) FROM portal_gallery) +
   (SELECT coalesce(sum(bytes), 0) FROM portal_originals WHERE state <> 'archived') AS usedBytes`
-const recentVerification = `SELECT 1 FROM portal_archive_status WHERE id = 1 AND result = 'verified'
-  AND checked_at BETWEEN unixepoch() - 172800 AND unixepoch()`
+const evidence = `SELECT checked_at,result FROM portal_archive_status WHERE id=1
+  UNION ALL SELECT checked_at,result FROM portal_storage_health WHERE source='cloud'`
+const fresh = "result='verified' AND checked_at BETWEEN unixepoch()-172800 AND unixepoch()"
+const recentVerification = `SELECT 1 FROM (${evidence}) WHERE ${fresh}`
+export const archiveStatus = `SELECT checked_at AS checkedAt,result FROM (${evidence})
+  ORDER BY (${fresh}) DESC,checked_at DESC LIMIT 1`
 
 export async function activeRecipient(recipient?: string) {
   if (!recipient) return

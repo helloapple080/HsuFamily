@@ -213,3 +213,56 @@ export async function fetchDrive({ config, dir, files, execute }) {
     await rm(incoming, { recursive: true, force: true })
   }
 }
+
+export async function driveUsage({config, execute}) {
+  const run = connect(config, execute)
+  if (!await hasFolder(run)) throw new Error('找不到 Drive 備份資料夾')
+  const {free, total} = await run('about', remote, '--json')
+  let bytes = 0
+  for (const [name, item] of await inventory(run)) {
+    if (!isArchiveFile(name)) continue
+    if (item.IsDir !== false || !Number.isSafeInteger(item.Size) || item.Size < 1) throw new Error('Drive 大小不明')
+    bytes += item.Size
+  }
+  if (![bytes, free, total].every(Number.isSafeInteger) || free < 0 || total < 1 || free > total) {
+    throw new Error('Drive 容量未知')
+  }
+  return {free, total, bytes}
+}
+
+// 輪替只允許專用資料夾內的單一密文；不提供清空、遞迴刪除或任意遠端指令。
+export function driveArchive({config, execute}) {
+  const run = connect(config, execute)
+  return {
+    async list() {
+      if (!await hasFolder(run)) throw new Error('找不到 Drive 備份資料夾')
+      const rows = await inventory(run)
+      const result = new Map()
+      const ids = new Set()
+      for (const name of [...rows.keys()].sort()) {
+        const {ID, IsDir, Size, Hashes} = rows.get(name)
+        if (typeof ID !== 'string' || !ID || ids.has(ID) || name.endsWith('.part') ||
+            (isArchiveFile(name) && (IsDir !== false || !Number.isSafeInteger(Size) || Size <= 0 ||
+              !/^[a-f0-9]{32}$/.test(Hashes?.md5)))) throw new Error('Drive 清單不完整')
+        ids.add(ID)
+        result.set(name, {id:ID, size:Size, md5:Hashes?.md5})
+      }
+      return result
+    },
+    async download(name, dir, entry) {
+      checkFiles([name])
+      const path = join(dir, name)
+      await run('copyto', archive + '/' + name, path, '--immutable', '--checksum')
+      const copy = await fingerprint(path)
+      if (copy.md5 !== entry.md5 || copy.size !== entry.size) throw new Error('Drive 密文校驗失敗')
+      await chmod(path, 0o600)
+    },
+    async trash(name, expected) {
+      checkFiles([name])
+      if (!expected.has(name) || JSON.stringify([...await this.list()]) !== JSON.stringify([...expected])) {
+        throw new Error('Drive 清單已變更')
+      }
+      await run('deletefile', archive + '/' + name, '--drive-use-trash=true')
+    },
+  }
+}

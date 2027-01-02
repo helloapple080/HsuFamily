@@ -3,7 +3,7 @@ import { checkJpeg } from '@/lib/hosted/gallery-jpeg'
 import { galleryLimits, maxPhotoSlots } from '@/lib/hosted/photo-contract'
 import { portalResponse } from './http'
 import { LimitExceeded, readBounded } from './photos'
-import { activeRecipient, galleryUsage as usage, stageOriginal } from './originals'
+import { activeRecipient, archiveStatus, galleryUsage as usage, stageOriginal } from './originals'
 
 const kinds = z.enum(['members', 'worship', 'itineraries', 'events', 'household'])
 const missing = () => portalResponse(404, '查無紀錄或照片')
@@ -38,7 +38,7 @@ export async function handleGallery(request: Request, path: string[], admin: boo
     const slots = db.prepare(`SELECT g.slot, g.revision, g.state, o.state AS originalState FROM portal_gallery g
       LEFT JOIN portal_originals o ON o.revision = g.revision WHERE g.kind = ? AND g.record_id = ? ORDER BY g.slot`).bind(kind, id)
     const queries = [slots, db.prepare(usage)]
-    if (archiveRecipient) queries.push(db.prepare('SELECT checked_at AS checkedAt, result FROM portal_archive_status WHERE id = 1'))
+    if (archiveRecipient) queries.push(db.prepare(archiveStatus))
     const [list, total, last] = await db.batch<Record<string, unknown>>(queries)
     return portalResponse(200, '查詢成功', { slots: list.results, usedBytes: total.results[0].usedBytes,
       archiveRecipient, archiveStatus: last?.results[0] })

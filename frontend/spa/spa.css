@@ -2,6 +2,19 @@
 :root.dark { color-scheme: dark; }
 html.awaiting-portal-reload body { visibility: hidden; }
 
+.storage-meter {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 0.625rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: var(--muted);
+}
+.storage-meter::-webkit-progress-bar { background: var(--muted); }
+.storage-meter::-webkit-progress-value { background: currentColor; }
+.storage-meter::-moz-progress-bar { background: currentColor; }
+
 @layer base {
   *, ::before, ::after { border-color: var(--border); }
   html { scroll-padding-block: calc(4rem + env(safe-area-inset-top)) calc(5rem + env(safe-area-inset-bottom)); }
